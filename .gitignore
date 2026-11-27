@@ -1,0 +1,56 @@
+# ==============================================================================
+# NEVER commit datasets, model binaries, or large outputs!
+# (Required by Hi!ckathon #7 Article 7 bis & GitHub file size limits)
+# ==============================================================================
+
+# Datasets & raw files
+data/*
+!data/.gitkeep
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.feather
+*.json.gz
+*.zip
+*.tar.gz
+
+# Trained models & checkpoints
+models/*
+!models/.gitkeep
+*.pkl
+*.pickle
+*.joblib
+*.model
+*.cbm
+*.txt.lgb
+*.pt
+*.pth
+*.onnx
+*.h5
+
+# Leaderboard submissions (keep local, upload to HFactory)
+submissions/*
+!submissions/.gitkeep
+
+# Python & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+*.egg-info/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
