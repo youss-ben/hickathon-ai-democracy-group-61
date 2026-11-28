@@ -289,3 +289,7 @@ After the sub_08 scores arrive, run:
   - Valence: combined at mean 0.52, sd 0.17. Median gain +0.007, 85% chance of not being worse.
   - Arousal: stack at mean 0.49, sd 0.10. Median gain +0.01 to +0.03, about 85% chance of not being worse.
   - The candidate is `sub_11_calib.csv`, with both changes. Upload it to both tracks; each track scores only its own column.
+
+## 12. Final submission
+
+`sub_12_best_V_comb_A_stack.csv` combines the valence column of `sub_04_combined` (unchanged) with the arousal column of `sub_05_stack` (unchanged). Interim scores observed on 28 Nov: **valence 0.36, arousal 0.59**, as expected. The same file is selected for the final score on both tracks.
