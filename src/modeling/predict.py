@@ -4,7 +4,7 @@ at the request of HEC Paris and Institut Polytechnique de Paris, in the context
 of the Hi ! PARIS Center.
 
 Clean inference entrypoint for Sunday's 4:00-5:00 PM live code assessment
-(runs preprocessing + TF-IDF Ridge + LightGBM fold-averaged inference).
+(runs preprocessing + TF-IDF Ridge + GBDT fold-averaged inference + Lin's CCC calibration).
 """
 import argparse
 import json
@@ -17,6 +17,7 @@ from scipy.sparse import hstack
 
 from src.config import ID_COL, MODELS_DIR, TARGET_COLS, TEXT_COL
 from src.modeling.features import build_tabular_features
+from src.modeling.train import apply_ccc_calibrator, transform_unsupervised_va
 
 
 def run_inference(
@@ -24,7 +25,7 @@ def run_inference(
     output_path: Path,
     models_dir: Path = MODELS_DIR,
 ) -> pd.DataFrame:
-    """Load input speeches, apply feature engineering + trained models, save predictions."""
+    """Load input speeches, apply feature engineering + trained models + CCC calibration, save predictions."""
     t0 = time.time()
     meta_path = models_dir / "metadata.json"
     if not meta_path.exists():
@@ -34,7 +35,7 @@ def run_inference(
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
 
     print(f"[predict] Loading {input_path} ...")
-    df = pd.read_parquet(input_path) if input_path.suffix == ".parquet" else pd.read_csv(input_path)
+    df = pd.read_parquet(input_path) if input_path.suffix == ".parquet" else pd.read_csv(input_path, low_memory=False)
 
     X_tab, _ = build_tabular_features(df, feature_cols=meta["base_cols"])
 
@@ -47,20 +48,38 @@ def run_inference(
             bundle["char_vec"].transform(clean_texts),
         ]).tocsr()
         ridge_preds = bundle["ridge"].predict(X_tfidf).astype(np.float32)
-        X_tab["oof_ridge_valence"] = ridge_preds[:, 0]
-        X_tab["oof_ridge_arousal"] = ridge_preds[:, 1]
+        X_tab = pd.concat(
+            [X_tab, pd.DataFrame({"oof_ridge_valence": ridge_preds[:, 0], "oof_ridge_arousal": ridge_preds[:, 1]}, index=X_tab.index)],
+            axis=1,
+        )
 
-    # Align exact column order expected by LightGBM
-    for col in meta["feature_cols"]:
-        if col not in X_tab.columns:
-            X_tab[col] = 0.0
+    # Align exact column order expected by GBDT
+    missing_cols = {col: 0.0 for col in meta["feature_cols"] if col not in X_tab.columns}
+    if missing_cols:
+        X_tab = pd.concat([X_tab, pd.DataFrame(missing_cols, index=X_tab.index)], axis=1)
     X_tab = X_tab[meta["feature_cols"]]
 
+    # In unsupervised->supervised mode, blend calibrated text-model predictions with the
+    # multi-family unsupervised VA score weighted by NRC word coverage.
+    lex_est = None
+    cov_w = None
+    va_path = models_dir / "unsupervised_va.joblib"
+    if meta.get("mode") == "unsupervised_to_supervised" and va_path.exists():
+        va_bundle = joblib.load(va_path)
+        lex_est = transform_unsupervised_va(df, va_bundle)
+        cov_w = (0.5 * df["nrc_word_coverage"].fillna(0.0).clip(0.0, 1.0).values).astype(np.float32)
+
     out = pd.DataFrame({ID_COL: df[ID_COL]})
-    for tcol in TARGET_COLS:
+    calibrators = meta.get("calibrators", {})
+
+    for j, tcol in enumerate(TARGET_COLS):
         fold_models = joblib.load(models_dir / f"lgbm_{tcol}.joblib")
         preds = np.mean([m.predict(X_tab) for m in fold_models], axis=0).astype(np.float32)
-        out[tcol] = preds
+        if tcol in calibrators:
+            preds = apply_ccc_calibrator(preds, calibrators[tcol])
+        if lex_est is not None and cov_w is not None:
+            preds = ((1.0 - cov_w) * preds + cov_w * lex_est[:, j]).astype(np.float32)
+        out[tcol] = np.clip(preds, 0.0, 1.0).astype(np.float32)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(output_path, index=False)
