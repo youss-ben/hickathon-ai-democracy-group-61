@@ -86,30 +86,25 @@ def _extract_va_signal_matrices(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarra
             return pd.to_numeric(df[name], errors="coerce").fillna(default).values.astype(np.float64)
         return np.full(len(df), default, dtype=np.float64)
 
-    # Valence signals (positive = higher valence)
+    # Valence signals (all positively oriented with higher valence)
     v_feats = np.column_stack([
         col("nrc_V_mean", 0.5),
         col("nrc_V_median", 0.5),
         col("nrc_V_fraction_above_060", 0.0) - col("nrc_V_fraction_below_040", 0.0),
         col("ctx_extreme_positive_fraction", 0.0) - col("ctx_extreme_negative_fraction", 0.0),
         col("ctx_positive_high_arousal_fraction", 0.0) - col("ctx_negative_high_arousal_fraction", 0.0),
-        col("ctx_negation_scope_negative_fraction", 0.0) - col("ctx_negation_scope_positive_fraction", 0.0),
         col("native_positive_frame_density", 0.0) - col("native_negative_frame_density", 0.0),
         col("en_positive_frame_density", 0.0) - col("en_negative_frame_density", 0.0),
         col("en_cooperation_density", 0.0) - col("en_confrontation_density", 0.0),
     ])
 
-    # Arousal signals (positive = higher arousal/intensity)
+    # Arousal signals (strictly length-invariant, all positively oriented with intensity)
     a_feats = np.column_stack([
         col("nrc_A_mean", 0.5),
-        col("nrc_A_median", 0.5),
-        col("nrc_A_q90", 0.5),
         col("nrc_A_fraction_above_060", 0.0) - col("nrc_A_fraction_below_040", 0.0),
         col("ctx_high_arousal_fraction", 0.0),
-        col("ctx_arousal_abs_neutral_q90", 0.0),
-        col("ctx_lexical_emotional_magnitude_mean", 0.0),
-        col("ctx_before_exclamation_arousal_mean", 0.5),
         np.log1p(np.maximum(col("exclamation_density", 0.0), 0.0)),
+        col("en_confrontation_density", 0.0),
         col("en_emphasis_density", 0.0) + col("en_intensifier_density", 0.0),
     ])
 
@@ -121,14 +116,15 @@ def _extract_va_signal_matrices(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarra
 def fit_unsupervised_va_constructor(
     df: pd.DataFrame,
     target_std_v: float = 0.12,
-    target_std_a: float = 0.11,
+    target_std_a: float = 0.085,
 ) -> tuple[np.ndarray, np.ndarray, dict]:
     """
     Phase 1 (Unsupervised):
-      1. Fit RobustScaler + PCA(1) on multi-family Valence & Arousal feature matrices.
-      2. Orient PC1 positively with nrc_V_mean / nrc_A_mean.
-      3. Standardize per parliament to remove FR/EN speech-length spread bias.
-      4. Map onto [0, 1] anchored at global NRC mean with calibrated target std.
+      - Valence: RobustScaler + PCA(1) on 8 positively aligned multi-family signals
+        + per-parliament z-score alignment, anchored at global NRC Valence mean.
+      - Arousal: Strictly positive, length-invariant weighted composite of 6 intensity
+        signals (preventing PCA sign flips on exclamations and speech-length inversion),
+        anchored at global NRC Arousal mean.
     Returns (y_pseudo [N, 2], sample_weights [N], constructor_bundle).
     """
     v_mat, a_mat = _extract_va_signal_matrices(df)
@@ -136,20 +132,18 @@ def fit_unsupervised_va_constructor(
     v_scaler = RobustScaler(quantile_range=(5.0, 95.0))
     a_scaler = RobustScaler(quantile_range=(5.0, 95.0))
     v_scaled = np.clip(v_scaler.fit_transform(v_mat), -5.0, 5.0)
-    a_scaled = np.clip(a_scaler.fit_transform(a_mat), -5.0, 5.0)
+    a_scaled = np.clip(a_scaler.fit_transform(a_mat), -4.0, 4.0)
 
     v_pca = PCA(n_components=1, random_state=42)
-    a_pca = PCA(n_components=1, random_state=42)
     v_raw = v_pca.fit_transform(v_scaled).ravel()
-    a_raw = a_pca.fit_transform(a_scaled).ravel()
-
-    # Ensure positive orientation with nrc_V_mean and nrc_A_mean
     v_sign = 1.0 if np.corrcoef(v_raw, v_mat[:, 0])[0, 1] >= 0 else -1.0
-    a_sign = 1.0 if np.corrcoef(a_raw, a_mat[:, 0])[0, 1] >= 0 else -1.0
     v_raw *= v_sign
-    a_raw *= a_sign
 
-    # Per-parliament standardization (removes artificial FR vs EN speech-length variance bias)
+    # Strictly positive domain weights for Arousal (length-invariant, no sign inversions)
+    a_weights = np.array([0.42, 0.20, 0.16, 0.10, 0.06, 0.06], dtype=np.float64)
+    a_raw = a_scaled @ a_weights
+
+    # Per-parliament standardization for Valence & Arousal spread alignment
     sources = df[SOURCE_COL].astype(str).values if SOURCE_COL in df.columns else np.full(len(df), "all")
     parl_stats = {}
     v_z = np.zeros_like(v_raw)
@@ -165,7 +159,6 @@ def fit_unsupervised_va_constructor(
         v_z[m] = (v_raw[m] - v_mu) / v_sd
         a_z[m] = (a_raw[m] - a_mu) / a_sd
 
-    # Anchor on global NRC means with healthy spread for Lin's CCC
     anchor_v = float(np.mean(v_mat[:, 0]))
     anchor_a = float(np.mean(a_mat[:, 0]))
 
@@ -181,9 +174,8 @@ def fit_unsupervised_va_constructor(
         "v_scaler": v_scaler,
         "a_scaler": a_scaler,
         "v_pca": v_pca,
-        "a_pca": a_pca,
         "v_sign": v_sign,
-        "a_sign": a_sign,
+        "a_weights": a_weights,
         "parl_stats": parl_stats,
         "global_stats": {"v_mu": global_v_mu, "v_sd": global_v_sd, "a_mu": global_a_mu, "a_sd": global_a_sd},
         "anchor_v": anchor_v,
@@ -191,10 +183,13 @@ def fit_unsupervised_va_constructor(
         "target_std_v": target_std_v,
         "target_std_a": target_std_a,
     }
+    corr_a_nrc = float(np.corrcoef(a_target, a_mat[:, 0])[0, 1])
+    corr_a_len = float(np.corrcoef(a_target, df["log_n_words"].fillna(0).values)[0, 1]) if "log_n_words" in df.columns else 0.0
+    corr_a_excl = float(np.corrcoef(a_target, a_mat[:, 3])[0, 1])
+    print(f"[phase 1] Valence PCA-1 variance explained: {v_pca.explained_variance_ratio_[0]*100:.1f}%")
     print(
-        f"[phase 1] Unsupervised PCA-1 variance explained: "
-        f"Valence={v_pca.explained_variance_ratio_[0]*100:.1f}% | "
-        f"Arousal={a_pca.explained_variance_ratio_[0]*100:.1f}%"
+        f"[phase 1] Arousal sanity checks -> corr(nrc_A)={corr_a_nrc:+.3f} | "
+        f"corr(log_n_words)={corr_a_len:+.3f} | corr(excl)={corr_a_excl:+.3f}"
     )
     print(
         f"[phase 1] Constructed targets -> "
@@ -208,9 +203,9 @@ def transform_unsupervised_va(df: pd.DataFrame, bundle: dict) -> np.ndarray:
     """Apply saved Phase-1 unsupervised VA constructor to new data (no leakage)."""
     v_mat, a_mat = _extract_va_signal_matrices(df)
     v_scaled = np.clip(bundle["v_scaler"].transform(v_mat), -5.0, 5.0)
-    a_scaled = np.clip(bundle["a_scaler"].transform(a_mat), -5.0, 5.0)
+    a_scaled = np.clip(bundle["a_scaler"].transform(a_mat), -4.0, 4.0)
     v_raw = bundle["v_pca"].transform(v_scaled).ravel() * bundle["v_sign"]
-    a_raw = bundle["a_pca"].transform(a_scaled).ravel() * bundle["a_sign"]
+    a_raw = a_scaled @ bundle["a_weights"]
 
     sources = df[SOURCE_COL].astype(str).values if SOURCE_COL in df.columns else np.full(len(df), "all")
     v_z = np.zeros_like(v_raw)
