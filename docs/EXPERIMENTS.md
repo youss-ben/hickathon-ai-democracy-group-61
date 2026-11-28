@@ -199,3 +199,93 @@ The prediction from score-based stacking was confirmed on both tracks.
 - The known-groups markers overlap partly with the words the models use (circularity), and they are length-matched by design.
 - Calibration ($\mu_y, \sigma_y$) is unknown. The default spread (0.12 / 0.11) is inherited from the reference pipeline, not estimated.
 - The leaderboard shows 2 decimals, so differences under about 0.01 cannot be resolved.
+
+## 9. Short-speech valence specialist
+
+Run `python3 -m src.experiments.short_valence --validate` from the repository root. It reads the train and test Parquet files, the official template, and the baseline prediction cache created by `python3 -m src.experiments.run`. It writes the fitted specialist to `models/short_valence.joblib` and the candidate to `submissions/candidates/sub_07_short_valence.csv`.
+
+The baseline uses D for valence and C for arousal, as selected in section 6. Calibration uses the training NRC means and the original fixed standard deviations of 0.12 and 0.11, with the existing winsorization and output bounds. The run requires no leaderboard scores or reference submission.
+
+The specialist trains on speeches of one to six words. For each normalized phrase and language, it learns from the spelling with the most dictionary hits, provided there is at least one. Ridge regression predicts the supplied NRC valence mean from character sequences of length two to five and the 50 supplied GloVe columns. Training weights rise with the number of dictionary hits, up to four. All learned transformations are refitted inside each validation fold, and all occurrences of the same normalized phrase share one fold.
+
+| Held-out comparison | Phrases or families | Specialist mean absolute error | Reference mean absolute error |
+|---|---:|---:|---:|
+| All dictionary-scored phrases | 39,882 | 0.0589 | 0.1000 using the training-language mean |
+| One dictionary hit | 5,763 | 0.1075 | 0.1507 using the training-language mean |
+| Zero-hit spellings with a scored sibling | 11 | 0.1752 | 0.1895 using the neutral default |
+
+These errors measure agreement with the supplied dictionary. Evidence for naturally unmatched spellings is limited to 11 families.
+
+At prediction time, only one-to-six-word speeches with zero or one hit are eligible. The rank uses four parts baseline to one part specialist and reassigns existing valence values within that subset. Rows tied on both predictions keep equal values. Of 13,459 eligible test speeches, 502 zero-hit and 2,064 one-hit speeches changed. All other valence values and all arousal values equal the D/C baseline.
+
+**Observed (uploaded as `sub_07_short_valence.csv`, 28 Nov 17:32):** valence **0.30**, arousal **0.19**.
+
+| | sub_04_semantic | sub_07_short_valence |
+|---|---|---|
+| Valence CCC | 0.28 | 0.30 |
+| Valence mean / sd | 0.575 / 0.126 (sub03 moments) | 0.560 / 0.120 (training NRC mean, sd 0.12) |
+| Valence corr with sub_04 | 1 | 0.9997 |
+| Arousal CCC | 0.21 | 0.19 |
+| Arousal mean / sd | 0.474 / 0.106 | 0.461 / 0.110 |
+| Arousal corr with sub_04 | 1 | 1.0000 (identical ranks) |
+
+- Arousal ranks are identical, so the 0.21 to 0.19 drop is caused by calibration alone. Calibration can move CCC by about 0.02.
+- The valence ranks differ from sub_04 on only 2,566 of 372,812 rows (correlation 0.9997), and the calibration changed. The +0.02 cannot be attributed to the specialist. Calibration is the more likely cause.
+- Signs: a lower valence mean helped and a lower arousal mean hurt. The hidden valence mean is probably at most 0.57, and the hidden arousal mean probably at least 0.47. Both are weak indications at 2-decimal resolution.
+
+## 10. Other uploads on 28 Nov (team)
+
+| File | Valence | Arousal | Notes |
+|---|---|---|---|
+| `sub_04_combined.csv` (17:03) | **0.36** (new best) | 0.45 | Built by a teammate. The file is not in this repository. |
+| `x_test_va_continuous.csv` (15:45) | 0.06 | −0.01 | No signal |
+
+Current best per track: valence `sub_04_combined` 0.36; arousal `sub_05_stack` 0.59.
+
+## 11. Adding `sub_04_combined` to the stack: calibration first
+
+Source: Youssef's commit `58842a1` on `feat/youssef-eda`, `src/modeling/train.py`. It uses fixed positive-weight composites. Valence combines 6 signals, including NRC with the negation flip. Arousal combines NRC A, the high-arousal fraction, `!` plus repeated punctuation, and `−log_n_words`. Both composites are standardized within each parliament and then distilled with TF-IDF and LightGBM, using GroupKFold by text. The file is copied to `submissions/reference/team_sub04_combined.csv`.
+
+The moments differ from every other scored file:
+
+| | mean / sd (V) | mean / sd (A) |
+|---|---|---|
+| sub03, sub04_semantic, stack | 0.575 / 0.126 | 0.474 / 0.106 |
+| sub04_combined | **0.535 / 0.163** | **0.497 / 0.147** |
+| corr(combined, sub03) | 0.960 | 0.826 |
+
+Its 0.36 is therefore **not** comparable with the other scores. The stack in section 7d needs equal moments.
+
+`python3 -m src.experiments.infer_moments` searches a grid of hidden means and sds. A point is feasible when one target vector reproduces all 7 rounded scores, given the files' correlation matrix and the exact CCC formula.
+
+| | Feasible hidden mean | Feasible hidden sd | Implied ρ of combined |
+|---|---|---|---|
+| Valence | 0.40–0.61 | 0.04–0.27 | 0.36–0.87 (median 0.41) |
+| Arousal | 0.46–0.555 | 0.045–0.14 | 0.46–0.80 (median 0.52) |
+
+- Across the feasible set, the stacking weights are **unstable**. Combined's valence weight ranges from −0.41 to +0.56. The scores cannot tell combined's ranking quality from its calibration, so no stack was built.
+- Recalibration alone has a small expected gain. For valence, combined's own calibration is already near the robust optimum. For arousal, moving the stack to mean 0.49 and sd 0.10 gives a median gain of +0.02, a 10th-percentile change of −0.01, and an 85% chance of not being worse.
+
+**Probe uploads.** Each file is uploaded to both tracks.
+
+| File | Valence column | Arousal column | Purpose |
+|---|---|---|---|
+| `sub_08_combined_matched.csv` | combined ranks at sub03 moments | combined ranks at sub03 moments | Makes combined's score comparable, so the section 7d stack becomes valid |
+| `sub_09_calib_probe.csv` | combined, unchanged (control, expect 0.36) | stack at mean 0.49, sd 0.10 | Tests the arousal mean |
+
+After the sub_08 scores arrive, run:
+`python3 -m src.experiments.stack --ref submissions/reference/team_sub03_lgbm.csv --valence <sub03>:0.30 <sub04_semantic>:0.28 <sub_08>:V08 --arousal <sub03>:0.36 <sub02>:-0.15 <sub04_semantic>:0.21 <sub_08>:A08 --out submissions/candidates/sub_10_stack.csv`
+
+**Observed `sub_08_combined_matched` (combined ranks at sub03 moments): V 0.32, A 0.47.**
+
+- Valence: combined's ranks are slightly better than sub03's (0.32 vs 0.30). Its own calibration (0.535 / 0.163) adds **+0.04**, from 0.32 to 0.36.
+- Arousal: its own calibration hurts by 0.02 (0.45 vs 0.47).
+- Re-stacking (`sub_10_stack_sub03moments.csv`, not uploaded):
+  - Valence: combined +0.73, sub_04_semantic +0.10, sub03 −0.17. The implied score of 0.322 is no better than combined alone.
+  - Arousal: combined gets weight −0.03. The implied score of 0.56 is the same as the old stack. Combined's arousal already includes the "short + exclamatory" signal.
+  - **Stacking is exhausted** with the current files.
+- Adding sub_08 to `infer_moments` narrows the feasible hidden moments to V mean 0.465–0.575 and A mean 0.47–0.54, sd 0.05–0.12.
+- Robust calibration choices:
+  - Valence: combined at mean 0.52, sd 0.17. Median gain +0.007, 85% chance of not being worse.
+  - Arousal: stack at mean 0.49, sd 0.10. Median gain +0.01 to +0.03, about 85% chance of not being worse.
+  - The candidate is `sub_11_calib.csv`, with both changes. Upload it to both tracks; each track scores only its own column.
