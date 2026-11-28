@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "purpose": "Read-only freeze record for Task 1 artifacts and recovery requirements",
+  "captured_at": "2026-11-28T21:56:26+01:00",
+  "git": {
+    "branch": "senghak",
+    "head": "796ec2c5d1f97181ba7e2e80b6de25d20e8d14bb",
+    "synchronized_with": [
+      "main",
+      "origin/main",
+      "origin/senghak"
+    ]
+  },
+  "preservation": {
+    "policy": "Existing prediction CSVs, model artifacts, diagnostics and experiment caches are immutable. New recovery artifacts must use new, submission-specific directories.",
+    "checksum_inventory": "docs/TASK1_PRESERVED_ARTIFACTS.sha256",
+    "prediction_csv_count": 25,
+    "experiment_cache_count": 3,
+    "diagnostics_count": 1,
+    "available_model_count": 1,
+    "available_model_note": "models/short_valence.joblib belongs to submission 07 and is not a constituent of the selected final submission."
+  },
+  "submission_schema": {
+    "rows": 372812,
+    "columns": [
+      "id",
+      "valence_chunks_weighted_mean",
+      "arousal_chunks_weighted_mean"
+    ],
+    "id_template": "data/raw/y_test_zero.csv"
+  },
+  "selected_final_submission": {
+    "path": "submissions/candidates/sub_12_best_V_comb_A_stack.csv",
+    "sha256": "da4a6fb1e051db48e6ff7cb7a0a8fe3162ed347f67e865b1d63f3a133f9d7701",
+    "bytes": 13765882,
+    "rows": 372812,
+    "validation_status": "passed src.modeling.validate_submission against data/raw/y_test_zero.csv",
+    "historical_interim_scores": {
+      "valence": 0.36,
+      "arousal": 0.59,
+      "evidence": "Repository experiment log; not independently obtainable from local target data"
+    },
+    "moments": {
+      "valence": {
+        "mean": 0.5352381276473906,
+        "sample_sd": 0.1628448974629088,
+        "min": 0.02,
+        "max": 0.98
+      },
+      "arousal": {
+        "mean": 0.4738388974471046,
+        "sample_sd": 0.10641621063341343,
+        "min": 0.1897308935757136,
+        "max": 0.9045733059876032
+      }
+    },
+    "column_lineage": {
+      "valence": {
+        "source": "submissions/reference/team_sub04_combined.csv",
+        "source_sha256": "fb7b0cd16a33a753c9192a8ca278d2acd8a426cc5a9583ffefdde2397cac6120",
+        "relationship": "exact value equality for all 372812 rows",
+        "method_status": "Current repository attributes this file to commit 58842a1; exact run metadata and fitted artifacts are missing."
+      },
+      "arousal": {
+        "source": "submissions/candidates/sub_06_stack.csv",
+        "source_sha256": "35c6b03c8ed40d93067473c34c16cce3878131eb6c825be99022166728472893",
+        "uploaded_name": "sub_05_stack.csv",
+        "relationship": "exact value equality for all 372812 rows",
+        "deployment_status": "blocked_pending_organizer_clarification"
+      }
+    }
+  },
+  "historical_arousal_stack": {
+    "status": "Recorded for provenance only; must not be implemented or deployed before organizer clarification.",
+    "implementation": "src/experiments/stack.py",
+    "output": "submissions/candidates/sub_06_stack.csv",
+    "raw_coefficients": {
+      "team_sub03_lgbm": 0.45766007229159855,
+      "team_sub02_lgbm": -0.6011849964635457,
+      "sub_04_semantic": 0.29100666644565915
+    },
+    "l1_normalized_coefficients": {
+      "team_sub03_lgbm": 0.3390446968040658,
+      "team_sub02_lgbm": -0.4453711328334246,
+      "sub_04_semantic": 0.21558417036250954
+    },
+    "constituents": [
+      {
+        "path": "submissions/reference/team_sub03_lgbm.csv",
+        "sha256": "7b88dc0c36da78561577312711f1e97f5205e2c1abd4d2b73ceac073d6708943",
+        "historical_score_used": 0.36,
+        "arousal_mean": 0.47383889744710467,
+        "arousal_sample_sd": 0.10641606791230736,
+        "attributed_code_commit": "dd89c323a7f3217bb8ca703adb67556e6f0d7c7c"
+      },
+      {
+        "path": "submissions/reference/team_sub02_lgbm.csv",
+        "sha256": "bf4e207118a5fbbf68fe2726058d41ac78516b4ad067c1ec84beed2ae0f00b24",
+        "historical_score_used": -0.15,
+        "arousal_mean": 0.4426549604336073,
+        "arousal_sample_sd": 0.13526857853863286,
+        "attributed_code_commit": "8142a8807013a0d761a9ee133484a53c8dbd33e9"
+      },
+      {
+        "path": "submissions/candidates/sub_04_semantic.csv",
+        "sha256": "eb8585bbbe850148363c48cb8526fcb082fb669eb036327a3063347ddc298678",
+        "historical_score_used": 0.21,
+        "arousal_mean": 0.4738388974471046,
+        "arousal_sample_sd": 0.10641621063341343,
+        "attributed_code_commit": "c7ea531c379408536f5b36cfece2b94a5a0cd47d",
+        "known_configuration": {
+          "training_rows": 300000,
+          "rows_per_parliament": 75000,
+          "seed": 42,
+          "ridge_alpha": 1.0,
+          "hash_features": 1048576,
+          "word_ngram_range": [1, 2],
+          "glove_columns": 50,
+          "glove_scale": 0.2,
+          "grouping": "exact clean_text"
+        }
+      }
+    ],
+    "known_methodological_limit": "The historical derivation treated leaderboard CCCs as comparable correlations, but team_sub02_lgbm did not share the other inputs' arousal mean and spread."
+  },
+  "known_team_sub04_configuration": {
+    "certainty": "Reconstructed from repository code and Git history, not verified from historical metadata.json",
+    "attributed_code_commit": "58842a1ca51329607c68399c773fe95b96828088",
+    "training_filter": {
+      "nrc_word_coverage_min": 0.5,
+      "log_n_words_min": 2.0,
+      "observed_rows_on_current_data": 681058
+    },
+    "folds": 5,
+    "grouping": "exact clean_text GroupKFold",
+    "ridge_alpha": 3.0,
+    "valence_proxy_weights": [0.28, 0.18, 0.14, 0.16, 0.12, 0.12],
+    "arousal_proxy_weights": [0.32, 0.18, 0.26, 0.24],
+    "proxy_target_sd": {
+      "valence": 0.125,
+      "arousal": 0.105
+    },
+    "lightgbm": {
+      "objective": "regression",
+      "metric": "rmse",
+      "learning_rate": 0.05,
+      "num_leaves": 63,
+      "min_child_samples": 50,
+      "subsample": 0.8,
+      "subsample_freq": 1,
+      "colsample_bytree": 0.8,
+      "n_estimators": 1500,
+      "early_stopping_rounds": 40,
+      "base_random_state": 42
+    }
+  },
+  "missing_artifact_bundles": [
+    {
+      "bundle": "team_sub04_combined",
+      "priority": "required_for_best_valence_and_preferred_compliant_single_pipeline",
+      "expected_files": [
+        "metadata.json",
+        "unsupervised_va.joblib",
+        "tfidf_ridge.joblib",
+        "lgbm_valence_chunks_weighted_mean.joblib",
+        "lgbm_arousal_chunks_weighted_mean.joblib"
+      ],
+      "also_request": [
+        "exact training command",
+        "exact inference command",
+        "complete training log",
+        "python --version",
+        "pip freeze or conda environment export",
+        "operating system and CPU architecture",
+        "SHA-256 checksums of the original output and every artifact"
+      ]
+    },
+    {
+      "bundle": "team_sub03_lgbm",
+      "priority": "historical_arousal_constituent_blocked_pending_rules",
+      "expected_files": [
+        "metadata.json",
+        "unsupervised_va.joblib",
+        "tfidf_ridge.joblib",
+        "lgbm_valence_chunks_weighted_mean.joblib",
+        "lgbm_arousal_chunks_weighted_mean.joblib"
+      ],
+      "also_request": [
+        "exact training and inference commands",
+        "complete logs and dependency versions",
+        "confirmation that the bundle was produced from commit dd89c32"
+      ]
+    },
+    {
+      "bundle": "team_sub02_lgbm",
+      "priority": "historical_arousal_constituent_blocked_pending_rules",
+      "expected_files": [
+        "metadata.json",
+        "unsupervised_va.joblib",
+        "tfidf_ridge.joblib",
+        "lgbm_valence_chunks_weighted_mean.joblib",
+        "lgbm_arousal_chunks_weighted_mean.joblib"
+      ],
+      "also_request": [
+        "exact training and inference commands",
+        "complete logs and dependency versions",
+        "confirmation that the bundle was produced from commit 8142a88"
+      ]
+    },
+    {
+      "bundle": "semantic_student_C",
+      "priority": "historical_arousal_constituent_blocked_pending_rules",
+      "expected_files": [
+        "semantic_student.joblib or equivalent fitted TfidfTransformer, StandardScaler and multi-output Ridge objects",
+        "training_sample_ids.npy or an equivalent ordered ID list",
+        "raw test predictions before whole-test standardization",
+        "calibration statistics used for sub_04_semantic.csv"
+      ],
+      "also_request": [
+        "exact command and log",
+        "dependency versions",
+        "confirmation of alpha=1.0, seed=42 and 300000-row sample"
+      ],
+      "note": "Current src/experiments/run.py never serialized this fitted model, so it may not exist."
+    }
+  ],
+  "batch_dependent_transformations": [
+    {
+      "scope": "final_arousal_constituent",
+      "location": "src/experiments/run.py:126-130",
+      "operation": "A/B/C/D candidate predictions are standardized using the current full prediction batch",
+      "impact": "The same speech can receive a different standardized semantic score in a different batch."
+    },
+    {
+      "scope": "final_arousal_stack",
+      "location": "src/experiments/stack.py:32",
+      "operation": "Every constituent is standardized using the current batch mean and standard deviation",
+      "impact": "Historical stack weights do not define a pointwise inference function without frozen constituent moments."
+    },
+    {
+      "scope": "final_arousal_stack",
+      "location": "src/experiments/metrics.py:63-75 and src/experiments/stack.py:48",
+      "operation": "Winsorization and moment matching recompute mean and standard deviation on the current batch",
+      "impact": "Output calibration changes with batch composition."
+    },
+    {
+      "scope": "historical_non_final_short_valence",
+      "location": "src/experiments/short_valence.py:119-136",
+      "operation": "Eligible rows are reranked and assigned the batch's existing baseline values",
+      "impact": "Not pointwise and not usable on arbitrary new speeches without a complete baseline batch."
+    },
+    {
+      "scope": "historical_non_final_variants",
+      "location": "src/experiments/variants.py:31-53",
+      "operation": "Within-parliament standardization and moment matching use the current batch",
+      "impact": "Variant predictions depend on batch composition."
+    }
+  ],
+  "current_audit_environment": {
+    "note": "This is the environment that can read the current artifacts, not evidence of any historical training environment.",
+    "platform": "macOS-26.5.2-arm64-arm-64bit",
+    "python": "3.12.6",
+    "packages": {
+      "numpy": "2.4.4",
+      "pandas": "2.3.3",
+      "pyarrow": "25.0.1",
+      "scikit-learn": "1.9.0",
+      "scipy": "1.17.1",
+      "lightgbm": "4.7.0",
+      "joblib": "1.5.3",
+      "openpyxl": "3.1.5"
+    }
+  },
+  "phase2_gate": {
+    "status": "conditional",
+    "can_start_non_stack_work": true,
+    "can_implement_or_deploy_historical_score_based_stack": false,
+    "requirements": [
+      "Obtain organizer clarification on numerical leaderboard-score stacking and hidden-moment inference",
+      "Recover at least the team_sub04_combined bundle, or approve a disclosed fallback",
+      "Store recovered artifacts in new submission-specific directories without overwriting existing files",
+      "Verify recovered artifacts by reproducing their saved prediction CSVs"
+    ]
+  }
+}
