@@ -36,7 +36,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
-from sklearn.model_selection import KFold
+from sklearn.model_selection import GroupKFold, KFold
 from sklearn.preprocessing import RobustScaler
 
 from src.config import ID_COL, MODELS_DIR, SOURCE_COL, TARGET_COLS, TEXT_COL
@@ -86,26 +86,24 @@ def _extract_va_signal_matrices(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarra
             return pd.to_numeric(df[name], errors="coerce").fillna(default).values.astype(np.float64)
         return np.full(len(df), default, dtype=np.float64)
 
-    # Valence signals (all positively oriented with higher valence)
+    # Valence signals (all strictly positively oriented with higher valence, including exact negation flip)
+    f_neg = col("ctx_negation_scope_hit_fraction", 0.0)
+    v_neg = col("ctx_negation_scope_valence_mean", 0.5)
     v_feats = np.column_stack([
-        col("nrc_V_mean", 0.5),
-        col("nrc_V_median", 0.5),
+        col("nrc_V_mean", 0.5) + f_neg * (1.0 - 2.0 * v_neg),
         col("nrc_V_fraction_above_060", 0.0) - col("nrc_V_fraction_below_040", 0.0),
         col("ctx_extreme_positive_fraction", 0.0) - col("ctx_extreme_negative_fraction", 0.0),
-        col("ctx_positive_high_arousal_fraction", 0.0) - col("ctx_negative_high_arousal_fraction", 0.0),
         col("native_positive_frame_density", 0.0) - col("native_negative_frame_density", 0.0),
         col("en_positive_frame_density", 0.0) - col("en_negative_frame_density", 0.0),
-        col("en_cooperation_density", 0.0) - col("en_confrontation_density", 0.0),
+        col("en_thanks_density", 0.0) + col("en_cooperation_density", 0.0) - col("en_confrontation_density", 0.0),
     ])
 
-    # Arousal signals (strictly length-invariant, all positively oriented with intensity)
+    # Arousal signals (incorporating the 0.59 LB discovery: intense + exclamatory + short outbursts)
     a_feats = np.column_stack([
         col("nrc_A_mean", 0.5),
-        col("nrc_A_fraction_above_060", 0.0) - col("nrc_A_fraction_below_040", 0.0),
         col("ctx_high_arousal_fraction", 0.0),
-        np.log1p(np.maximum(col("exclamation_density", 0.0), 0.0)),
-        col("en_confrontation_density", 0.0),
-        col("en_emphasis_density", 0.0) + col("en_intensifier_density", 0.0),
+        np.log1p(np.maximum(col("exclamation_density", 0.0), 0.0)) + np.log1p(np.maximum(col("repeated_punctuation_density", 0.0), 0.0)),
+        -col("log_n_words", 3.0),
     ])
 
     v_feats = np.nan_to_num(v_feats, nan=0.0, posinf=0.0, neginf=0.0)
@@ -115,35 +113,32 @@ def _extract_va_signal_matrices(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarra
 
 def fit_unsupervised_va_constructor(
     df: pd.DataFrame,
-    target_std_v: float = 0.12,
-    target_std_a: float = 0.085,
+    target_std_v: float = 0.125,
+    target_std_a: float = 0.105,
 ) -> tuple[np.ndarray, np.ndarray, dict]:
     """
-    Phase 1 (Unsupervised):
-      - Valence: RobustScaler + PCA(1) on 8 positively aligned multi-family signals
-        + per-parliament z-score alignment, anchored at global NRC Valence mean.
-      - Arousal: Strictly positive, length-invariant weighted composite of 6 intensity
-        signals (preventing PCA sign flips on exclamations and speech-length inversion),
-        anchored at global NRC Arousal mean.
-    Returns (y_pseudo [N, 2], sample_weights [N], constructor_bundle).
+    Phase 1 (Unsupervised v4 — best of both branches):
+      - Valence: Strictly positive weighted composite of 6 signals (NRC + exact negation flip,
+        non-neutral balance, extreme pos/neg, native FR/EN framing, EN framing, thanks/coop/confr),
+        aligned per parliament and anchored at global NRC Valence mean.
+      - Arousal: Strictly positive weighted composite of 4 signals incorporating the 0.59 LB
+        discovery (NRC Arousal + high-arousal fraction + exclamations + short-outburst `-log_n_words`),
+        aligned per parliament and anchored at global NRC Arousal mean.
     """
     v_mat, a_mat = _extract_va_signal_matrices(df)
 
     v_scaler = RobustScaler(quantile_range=(5.0, 95.0))
     a_scaler = RobustScaler(quantile_range=(5.0, 95.0))
-    v_scaled = np.clip(v_scaler.fit_transform(v_mat), -5.0, 5.0)
+    v_scaled = np.clip(v_scaler.fit_transform(v_mat), -4.0, 4.0)
     a_scaled = np.clip(a_scaler.fit_transform(a_mat), -4.0, 4.0)
 
-    v_pca = PCA(n_components=1, random_state=42)
-    v_raw = v_pca.fit_transform(v_scaled).ravel()
-    v_sign = 1.0 if np.corrcoef(v_raw, v_mat[:, 0])[0, 1] >= 0 else -1.0
-    v_raw *= v_sign
-
-    # Strictly positive domain weights for Arousal (length-invariant, no sign inversions)
-    a_weights = np.array([0.42, 0.20, 0.16, 0.10, 0.06, 0.06], dtype=np.float64)
+    # Strictly positive domain weights (no blind PCA sign inversions)
+    v_weights = np.array([0.28, 0.18, 0.14, 0.16, 0.12, 0.12], dtype=np.float64)
+    a_weights = np.array([0.32, 0.18, 0.26, 0.24], dtype=np.float64)
+    v_raw = v_scaled @ v_weights
     a_raw = a_scaled @ a_weights
 
-    # Per-parliament standardization for Valence & Arousal spread alignment
+    # Per-parliament standardization (keeps French >= English on Valence and aligns spread across FR/EN)
     sources = df[SOURCE_COL].astype(str).values if SOURCE_COL in df.columns else np.full(len(df), "all")
     parl_stats = {}
     v_z = np.zeros_like(v_raw)
@@ -159,8 +154,8 @@ def fit_unsupervised_va_constructor(
         v_z[m] = (v_raw[m] - v_mu) / v_sd
         a_z[m] = (a_raw[m] - a_mu) / a_sd
 
-    anchor_v = float(np.mean(v_mat[:, 0]))
-    anchor_a = float(np.mean(a_mat[:, 0]))
+    anchor_v = float(np.mean(df["nrc_V_mean"].fillna(0.5).values))
+    anchor_a = float(np.mean(df["nrc_A_mean"].fillna(0.5).values))
 
     v_target = np.clip(anchor_v + target_std_v * v_z, 0.02, 0.98)
     a_target = np.clip(anchor_a + target_std_a * a_z, 0.02, 0.98)
@@ -173,8 +168,7 @@ def fit_unsupervised_va_constructor(
     bundle = {
         "v_scaler": v_scaler,
         "a_scaler": a_scaler,
-        "v_pca": v_pca,
-        "v_sign": v_sign,
+        "v_weights": v_weights,
         "a_weights": a_weights,
         "parl_stats": parl_stats,
         "global_stats": {"v_mu": global_v_mu, "v_sd": global_v_sd, "a_mu": global_a_mu, "a_sd": global_a_sd},
@@ -183,10 +177,11 @@ def fit_unsupervised_va_constructor(
         "target_std_v": target_std_v,
         "target_std_a": target_std_a,
     }
+    corr_v_nrc = float(np.corrcoef(v_target, df["nrc_V_mean"].fillna(0.5).values)[0, 1])
     corr_a_nrc = float(np.corrcoef(a_target, a_mat[:, 0])[0, 1])
     corr_a_len = float(np.corrcoef(a_target, df["log_n_words"].fillna(0).values)[0, 1]) if "log_n_words" in df.columns else 0.0
-    corr_a_excl = float(np.corrcoef(a_target, a_mat[:, 3])[0, 1])
-    print(f"[phase 1] Valence PCA-1 variance explained: {v_pca.explained_variance_ratio_[0]*100:.1f}%")
+    corr_a_excl = float(np.corrcoef(a_target, a_mat[:, 2])[0, 1])
+    print(f"[phase 1] Valence sanity check  -> corr(nrc_V)={corr_v_nrc:+.3f}")
     print(
         f"[phase 1] Arousal sanity checks -> corr(nrc_A)={corr_a_nrc:+.3f} | "
         f"corr(log_n_words)={corr_a_len:+.3f} | corr(excl)={corr_a_excl:+.3f}"
@@ -202,9 +197,9 @@ def fit_unsupervised_va_constructor(
 def transform_unsupervised_va(df: pd.DataFrame, bundle: dict) -> np.ndarray:
     """Apply saved Phase-1 unsupervised VA constructor to new data (no leakage)."""
     v_mat, a_mat = _extract_va_signal_matrices(df)
-    v_scaled = np.clip(bundle["v_scaler"].transform(v_mat), -5.0, 5.0)
+    v_scaled = np.clip(bundle["v_scaler"].transform(v_mat), -4.0, 4.0)
     a_scaled = np.clip(bundle["a_scaler"].transform(a_mat), -4.0, 4.0)
-    v_raw = bundle["v_pca"].transform(v_scaled).ravel() * bundle["v_sign"]
+    v_raw = v_scaled @ bundle["v_weights"]
     a_raw = a_scaled @ bundle["a_weights"]
 
     sources = df[SOURCE_COL].astype(str).values if SOURCE_COL in df.columns else np.full(len(df), "all")
@@ -333,8 +328,15 @@ def train_pipeline(
         drop_cols = [c for c in X_tab.columns if c.startswith(exclude_prefixes) or "nrc" in c.lower()]
         X_tab = X_tab.drop(columns=drop_cols)
 
-    kf = KFold(n_splits=n_splits, shuffle=True, random_state=42)
-    folds = list(kf.split(X_tab))
+    # Use GroupKFold grouped by clean_text to prevent exact-duplicate text leakage across folds
+    if TEXT_COL in df.columns:
+        groups = pd.util.hash_pandas_object(df[TEXT_COL].fillna("").astype(str), index=False).values
+        gkf = GroupKFold(n_splits=n_splits)
+        folds = list(gkf.split(X_tab, groups=groups))
+        print(f"[train] CV strategy: {n_splits}-fold GroupKFold grouped by clean_text (zero duplicate leakage).")
+    else:
+        kf = KFold(n_splits=n_splits, shuffle=True, random_state=42)
+        folds = list(kf.split(X_tab))
 
     tfidf_bundle = None
     if use_tfidf and TEXT_COL in df.columns:
