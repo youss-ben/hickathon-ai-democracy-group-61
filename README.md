@@ -16,7 +16,8 @@ hickathon-ai-democracy-group-61/
 │   ├── data/
 │   │   └── convert_to_parquet.py  # Fast CSV -> Parquet conversion
 │   ├── modeling/
-│   │   ├── predict.py             # Live code-assessment inference entrypoint (10k rows)
+│   │   ├── predict_semantic.py    # Task 1 live code-assessment entrypoint (docs/TASK1_LIVE_INFERENCE.md)
+│   │   ├── predict.py             # LightGBM inference (bundles retrained approx.; docs/TASK1_LOWMEM_RECONSTRUCTION.md)
 │   │   └── validate_submission.py # Strict leaderboard CSV validator (372,812 rows)
 │   └── analysis/
 │       └── theme_tagger.py        # Multilingual (FR/EN/IT) 10-theme speech tagger
@@ -82,6 +83,6 @@ python -m src.data.convert_to_parquet
 # 2. Validate a leaderboard submission against y_test_zero.csv
 python -m src.modeling.validate_submission --pred submissions/sub_01.csv --template data/y_test_zero.csv
 
-# 3. Dry-run live code assessment on 10,000 rows
-python -m src.modeling.predict --input data/sample_x_test.csv --output submissions/preds_10k.csv
+# 3. Dry-run live code assessment on 10,000 rows (Semantic Student C; see docs/TASK1_LIVE_INFERENCE.md)
+python3 -m src.modeling.predict_semantic predict --input data/samples/sample_x_test.csv --output submissions/live/preds_10k.csv
 ```

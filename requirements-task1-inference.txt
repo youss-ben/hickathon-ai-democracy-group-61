@@ -1,0 +1,9 @@
+# Exact environment in which the Semantic Student C bundle was fitted and verified
+# (joblib/scikit-learn pickles are version-sensitive). Python 3.12.6, macOS arm64.
+numpy==2.4.4
+pandas==2.3.3
+pyarrow==25.0.1
+scipy==1.17.1
+scikit-learn==1.9.0
+joblib==1.5.3
+openpyxl==3.1.5
