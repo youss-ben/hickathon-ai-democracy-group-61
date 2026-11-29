@@ -17,6 +17,7 @@ Usage:
     python run_live_assessment.py --retrain
 """
 import argparse
+import json
 import time
 from pathlib import Path
 import numpy as np
@@ -52,6 +53,25 @@ def verify_predictions(pred_df: pd.DataFrame, input_df: pd.DataFrame) -> None:
     for col in TARGET_COLS:
         assert not pred_df[col].isna().any(), f"Found NaNs in {col}!"
         assert np.isfinite(pred_df[col].values).all(), f"Found inf values in {col}!"
+
+
+def print_model_scores(models_dir: Path) -> None:
+    """Display saved CV Lin's CCC, RMSE, and MAE scores from metadata.json."""
+    meta_path = models_dir / "metadata.json"
+    if not meta_path.exists():
+        return
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    metrics = meta.get("metrics", {})
+    print("\n[live] Model Cross-Validation Scores (GroupKFold OOF):")
+    print(f"  Mode: {meta.get('mode')} | Backend: {meta.get('backend')} | Folds: {meta.get('n_splits')}")
+    for tcol in TARGET_COLS:
+        m = metrics.get(tcol, {})
+        print(
+            f"  - {tcol:30s} | raw CCC={m.get('raw_ccc', 0):.4f} "
+            f"-> calibrated CCC={m.get('calibrated_ccc', 0):.4f} "
+            f"| RMSE={m.get('rmse', 0):.5f} | MAE={m.get('mae', 0):.5f}"
+        )
+    print(f"  ==> Mean OOF Lin's CCC: {meta.get('mean_oof_ccc', 0):.4f}")
 
 
 def main() -> None:
@@ -108,6 +128,7 @@ def main() -> None:
     input_df = pd.read_parquet(input_path) if input_path.suffix == ".parquet" else pd.read_csv(input_path, usecols=[ID_COL])
     verify_predictions(pred_df, input_df)
 
+    print_model_scores(models_dir)
     print("\n[live] VERIFICATION PASSED!")
     print(pred_df[TARGET_COLS].describe().round(4))
     print(f"[live] Total elapsed time: {time.time() - t0:.2f}s -> {output_path}")
