@@ -322,6 +322,12 @@ def main() -> None:
         help="Output predictions CSV path (default: submissions/preds_10k_live.csv).",
     )
     parser.add_argument(
+        "--nrows",
+        type=int,
+        default=10_000,
+        help="Maximum number of rows to load from input (default: 10000; pass 0 for all rows).",
+    )
+    parser.add_argument(
         "--retrain",
         action="store_true",
         help="Train fresh models live from scratch on 10,000 rows before predicting.",
@@ -342,8 +348,14 @@ def main() -> None:
     print("=" * 72)
     print("  HI!CKATHON #7 — GROUP 61 — LIVE ASSESSMENT")
     print("=" * 72)
-    print(f"[1/4] Loading input speeches: {input_path.name} ...")
-    df_test = pd.read_parquet(input_path) if input_path.suffix == ".parquet" else pd.read_csv(input_path, low_memory=False)
+    nrows = args.nrows if args.nrows and args.nrows > 0 else None
+    print(f"[1/4] Loading input speeches: {input_path.name} (nrows={nrows}) ...")
+    if input_path.suffix == ".parquet":
+        df_test = pd.read_parquet(input_path)
+        if nrows is not None:
+            df_test = df_test.head(nrows)
+    else:
+        df_test = pd.read_csv(input_path, nrows=nrows, low_memory=False)
     print(f"      Loaded {len(df_test):,} rows x {df_test.shape[1]} columns.")
 
     if not args.retrain and has_full_ensemble_artifacts():
