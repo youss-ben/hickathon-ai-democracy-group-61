@@ -3,7 +3,8 @@ The present code is developed during a contest called « HI!CKATHON » organized
 at the request of HEC Paris and Institut Polytechnique de Paris, in the context
 of the Hi ! PARIS Center.
 
-Strict submission validator: run before EVERY leaderboard upload (max 10 uploads!).
+Strict submission validator executed prior to every HFactory leaderboard upload.
+Verifies exact column schema, expected row count, ID alignment, and numerical validity.
 """
 import argparse
 import numpy as np
@@ -13,6 +14,15 @@ from src.config import ID_COL, TARGET_COLS, EXPECTED_TEST_ROWS
 
 
 def validate_submission(pred_path: str, template_path: str) -> None:
+    """Validate a submission CSV against the official HFactory template.
+
+    Args:
+        pred_path: Path to the candidate submission CSV.
+        template_path: Path to the official `y_test_zero.csv` template.
+
+    Raises:
+        AssertionError: If columns, row count, ID alignment, or finite values fail checks.
+    """
     pred = pd.read_csv(pred_path)
     tmpl = pd.read_csv(template_path)
 
@@ -35,6 +45,7 @@ def validate_submission(pred_path: str, template_path: str) -> None:
 
 
 def main() -> None:
+    """Parse CLI arguments and validate the specified submission CSV."""
     parser = argparse.ArgumentParser(description="Validate Hi!ckathon #7 submission CSV.")
     parser.add_argument("--pred", required=True, help="Path to predicted CSV.")
     parser.add_argument("--template", required=True, help="Path to y_test_zero.csv.")

@@ -11,16 +11,20 @@ Repository for **Group 61** participating in **Hi! PARIS Hi!ckathon #7 (AI & Dem
 
 ## Live Code Assessment (10,000 rows — One Command)
 
-Run directly from the repository root on `data/sample_x_test.csv`:
+`run_live_assessment.py` reproduces our exact final HFactory submission (`sub_12_best_V_comb_A_stack`, **0.36 Valence / 0.59 Arousal**) on `data/sample_x_test.csv`:
+- **Valence:** `lgbm_v4` (5-fold GroupKFold TF-IDF + Ridge + LightGBM) + CCC moment calibration (`mean=0.535, std=0.165`)
+- **Arousal:** Score-based linear stack (`lgbm_v3` `+0.34`, `lgbm_v2` `-0.45`, `SemanticStudent` `+0.22`) rescaled to `sub_03` moments (`mean=0.4738, std=0.1064`)
+
+Run directly from the repository root:
 
 ```bash
 # Install dependencies (once)
 pip install -r requirements.txt
 
-# Fast live inference (~5-7 seconds) + strict schema/ID/NaN verification
+# Fast live inference using the exact 4-model final ensemble (~15 seconds)
 python run_live_assessment.py
 
-# Or full end-to-end live train + predict on 10,000 rows (~25-35 seconds)
+# Or full end-to-end live train + predict from scratch on 10,000 rows (~32 seconds)
 python run_live_assessment.py --retrain
 ```
 

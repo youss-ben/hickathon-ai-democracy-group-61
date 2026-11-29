@@ -6,15 +6,18 @@ of the Hi ! PARIS Center.
 Task 1 Unsupervised -> Supervised Pipeline (No pre-trained models, No AutoML)
 Optimizing Lin's Concordance Correlation Coefficient (CCC):
 
-  Phase 1 (Unsupervised, when y_train is absent):
-    Build multi-signal Valence & Arousal latent factors (PCA-1) from Families B, F, G, H
-    (non-neutral NRC balance, negation scope, native/EN framing, high-arousal & exclamation cues),
-    de-bias per parliament (removing FR vs. EN speech-length variance shrinkage), and anchor
-    to [0, 1] with calibrated dynamic range (std=0.12) to avoid Lin's CCC variance penalty.
+  Phase 1 (Unsupervised target construction, when y_train is absent):
+    Build strictly positive domain-weighted Valence & Arousal composites from
+    Feature Families B, F, G, H (NRC + exact negation flip, non-neutral balance,
+    extreme pos/neg, native & EN framing, thanks/cooperation/confrontation,
+    high-arousal & exclamation cues, and short-outburst length), standardize
+    per parliament, and anchor to [0, 1] with calibrated dynamic range to avoid
+    Lin's CCC variance penalty. Backward-compatible inference is also supported
+    for v2 (PCA-1) and v3 (length-invariant) saved bundles used in Arousal stacking.
 
-  Phase 2 (Supervised):
-    Stage 1: Word (1-2 gram) + Char (3-5 gram) TF-IDF -> Out-of-Fold Ridge predictions
-    Stage 2: K-Fold Gradient Boosted Trees (LightGBM or HistGradientBoostingRegressor)
+  Phase 2 (Supervised distillation with GroupKFold by clean_text):
+    Stage 1: Word (1-2 gram) + Char (3-5 gram) TF-IDF -> Out-of-Fold Ridge predictions.
+    Stage 2: K-Fold Gradient Boosted Trees (LightGBM, with HistGBM fallback).
     Stage 3: Closed-form OOF Lin's CCC mean/variance calibration.
 """
 import argparse
@@ -79,32 +82,91 @@ def apply_ccc_calibrator(y_pred: np.ndarray, cal: dict) -> np.ndarray:
     return np.clip(out, cal["clip_min"], cal["clip_max"]).astype(np.float32)
 
 
-def _extract_va_signal_matrices(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    """Build multi-family (B, F, G, H) signal matrices for unsupervised Valence & Arousal."""
+def _extract_va_signal_matrices(
+    df: pd.DataFrame,
+    v_dim: int = 6,
+    a_dim: int = 4,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Build multi-family (B, F, G, H) signal matrices for unsupervised Valence & Arousal.
+
+    Supports v4 (6-V / 4-A, default), v3 (8-V / 6-A), and v2 (9-V / 10-A) so saved
+    stacking components (lgbm_v2, lgbm_v3, lgbm_v4) can all be scored cleanly at inference.
+    """
     def col(name: str, default: float = 0.0) -> np.ndarray:
         if name in df.columns:
             return pd.to_numeric(df[name], errors="coerce").fillna(default).values.astype(np.float64)
         return np.full(len(df), default, dtype=np.float64)
 
-    # Valence signals (all strictly positively oriented with higher valence, including exact negation flip)
-    f_neg = col("ctx_negation_scope_hit_fraction", 0.0)
-    v_neg = col("ctx_negation_scope_valence_mean", 0.5)
-    v_feats = np.column_stack([
-        col("nrc_V_mean", 0.5) + f_neg * (1.0 - 2.0 * v_neg),
-        col("nrc_V_fraction_above_060", 0.0) - col("nrc_V_fraction_below_040", 0.0),
-        col("ctx_extreme_positive_fraction", 0.0) - col("ctx_extreme_negative_fraction", 0.0),
-        col("native_positive_frame_density", 0.0) - col("native_negative_frame_density", 0.0),
-        col("en_positive_frame_density", 0.0) - col("en_negative_frame_density", 0.0),
-        col("en_thanks_density", 0.0) + col("en_cooperation_density", 0.0) - col("en_confrontation_density", 0.0),
-    ])
+    if v_dim == 9:
+        # v2 Valence signals (9 features, RobustScaler + PCA-1)
+        v_feats = np.column_stack([
+            col("nrc_V_mean", 0.5),
+            col("nrc_V_median", 0.5),
+            col("nrc_V_fraction_above_060", 0.0) - col("nrc_V_fraction_below_040", 0.0),
+            col("ctx_extreme_positive_fraction", 0.0) - col("ctx_extreme_negative_fraction", 0.0),
+            col("ctx_positive_high_arousal_fraction", 0.0) - col("ctx_negative_high_arousal_fraction", 0.0),
+            col("ctx_negation_scope_negative_fraction", 0.0) - col("ctx_negation_scope_positive_fraction", 0.0),
+            col("native_positive_frame_density", 0.0) - col("native_negative_frame_density", 0.0),
+            col("en_positive_frame_density", 0.0) - col("en_negative_frame_density", 0.0),
+            col("en_cooperation_density", 0.0) - col("en_confrontation_density", 0.0),
+        ])
+    elif v_dim == 8:
+        # v3 Valence signals (8 features, RobustScaler + PCA-1)
+        v_feats = np.column_stack([
+            col("nrc_V_mean", 0.5),
+            col("nrc_V_median", 0.5),
+            col("nrc_V_fraction_above_060", 0.0) - col("nrc_V_fraction_below_040", 0.0),
+            col("ctx_extreme_positive_fraction", 0.0) - col("ctx_extreme_negative_fraction", 0.0),
+            col("ctx_positive_high_arousal_fraction", 0.0) - col("ctx_negative_high_arousal_fraction", 0.0),
+            col("native_positive_frame_density", 0.0) - col("native_negative_frame_density", 0.0),
+            col("en_positive_frame_density", 0.0) - col("en_negative_frame_density", 0.0),
+            col("en_cooperation_density", 0.0) - col("en_confrontation_density", 0.0),
+        ])
+    else:
+        # v4 Valence signals (all strictly positively oriented with higher valence, including exact negation flip)
+        f_neg = col("ctx_negation_scope_hit_fraction", 0.0)
+        v_neg = col("ctx_negation_scope_valence_mean", 0.5)
+        v_feats = np.column_stack([
+            col("nrc_V_mean", 0.5) + f_neg * (1.0 - 2.0 * v_neg),
+            col("nrc_V_fraction_above_060", 0.0) - col("nrc_V_fraction_below_040", 0.0),
+            col("ctx_extreme_positive_fraction", 0.0) - col("ctx_extreme_negative_fraction", 0.0),
+            col("native_positive_frame_density", 0.0) - col("native_negative_frame_density", 0.0),
+            col("en_positive_frame_density", 0.0) - col("en_negative_frame_density", 0.0),
+            col("en_thanks_density", 0.0) + col("en_cooperation_density", 0.0) - col("en_confrontation_density", 0.0),
+        ])
 
-    # Arousal signals (incorporating the 0.59 LB discovery: intense + exclamatory + short outbursts)
-    a_feats = np.column_stack([
-        col("nrc_A_mean", 0.5),
-        col("ctx_high_arousal_fraction", 0.0),
-        np.log1p(np.maximum(col("exclamation_density", 0.0), 0.0)) + np.log1p(np.maximum(col("repeated_punctuation_density", 0.0), 0.0)),
-        -col("log_n_words", 3.0),
-    ])
+    if a_dim == 10:
+        # v2 Arousal signals (10 features, unconstrained PCA-1 — used as negative suppressor in Arousal stack)
+        a_feats = np.column_stack([
+            col("nrc_A_mean", 0.5),
+            col("nrc_A_median", 0.5),
+            col("nrc_A_q90", 0.5),
+            col("nrc_A_fraction_above_060", 0.0) - col("nrc_A_fraction_below_040", 0.0),
+            col("ctx_high_arousal_fraction", 0.0),
+            col("ctx_arousal_abs_neutral_q90", 0.0),
+            col("ctx_lexical_emotional_magnitude_mean", 0.0),
+            col("ctx_before_exclamation_arousal_mean", 0.5),
+            np.log1p(np.maximum(col("exclamation_density", 0.0), 0.0)),
+            col("en_emphasis_density", 0.0) + col("en_intensifier_density", 0.0),
+        ])
+    elif a_dim == 6:
+        # v3 Arousal signals (6 strictly length-invariant intensity features)
+        a_feats = np.column_stack([
+            col("nrc_A_mean", 0.5),
+            col("nrc_A_fraction_above_060", 0.0) - col("nrc_A_fraction_below_040", 0.0),
+            col("ctx_high_arousal_fraction", 0.0),
+            np.log1p(np.maximum(col("exclamation_density", 0.0), 0.0)),
+            col("en_confrontation_density", 0.0),
+            col("en_emphasis_density", 0.0) + col("en_intensifier_density", 0.0),
+        ])
+    else:
+        # v4 Arousal signals (incorporating the 0.59 LB discovery: intense + exclamatory + short outbursts)
+        a_feats = np.column_stack([
+            col("nrc_A_mean", 0.5),
+            col("ctx_high_arousal_fraction", 0.0),
+            np.log1p(np.maximum(col("exclamation_density", 0.0), 0.0)) + np.log1p(np.maximum(col("repeated_punctuation_density", 0.0), 0.0)),
+            -col("log_n_words", 3.0),
+        ])
 
     v_feats = np.nan_to_num(v_feats, nan=0.0, posinf=0.0, neginf=0.0)
     a_feats = np.nan_to_num(a_feats, nan=0.0, posinf=0.0, neginf=0.0)
@@ -195,12 +257,25 @@ def fit_unsupervised_va_constructor(
 
 
 def transform_unsupervised_va(df: pd.DataFrame, bundle: dict) -> np.ndarray:
-    """Apply saved Phase-1 unsupervised VA constructor to new data (no leakage)."""
-    v_mat, a_mat = _extract_va_signal_matrices(df)
-    v_scaled = np.clip(bundle["v_scaler"].transform(v_mat), -4.0, 4.0)
-    a_scaled = np.clip(bundle["a_scaler"].transform(a_mat), -4.0, 4.0)
-    v_raw = v_scaled @ bundle["v_weights"]
-    a_raw = a_scaled @ bundle["a_weights"]
+    """Apply saved Phase-1 unsupervised VA constructor (v2, v3, or v4) to new data (no leakage)."""
+    v_dim = int(getattr(bundle["v_scaler"], "n_features_in_", 6))
+    a_dim = int(getattr(bundle["a_scaler"], "n_features_in_", 4))
+    v_mat, a_mat = _extract_va_signal_matrices(df, v_dim=v_dim, a_dim=a_dim)
+
+    v_clip = 5.0 if "v_pca" in bundle else 4.0
+    a_clip = 5.0 if "a_pca" in bundle else 4.0
+    v_scaled = np.clip(bundle["v_scaler"].transform(v_mat), -v_clip, v_clip)
+    a_scaled = np.clip(bundle["a_scaler"].transform(a_mat), -a_clip, a_clip)
+
+    if "v_pca" in bundle:
+        v_raw = bundle["v_pca"].transform(v_scaled).ravel() * bundle["v_sign"]
+    else:
+        v_raw = v_scaled @ bundle["v_weights"]
+
+    if "a_pca" in bundle:
+        a_raw = bundle["a_pca"].transform(a_scaled).ravel() * bundle["a_sign"]
+    else:
+        a_raw = a_scaled @ bundle["a_weights"]
 
     sources = df[SOURCE_COL].astype(str).values if SOURCE_COL in df.columns else np.full(len(df), "all")
     v_z = np.zeros_like(v_raw)
@@ -218,6 +293,16 @@ def transform_unsupervised_va(df: pd.DataFrame, bundle: dict) -> np.ndarray:
 
 
 def load_dataframe(path: Path, max_rows: int | None = None, random_state: int = 42) -> pd.DataFrame:
+    """Load a Parquet or CSV dataset with optional parliament-stratified subsampling.
+
+    Args:
+        path: Path to a `.parquet` or `.csv` file.
+        max_rows: Optional maximum number of rows (stratified evenly across parliaments).
+        random_state: Random seed for reproducible subsampling.
+
+    Returns:
+        Loaded (and optionally stratified-subsampled) DataFrame.
+    """
     df = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, low_memory=False)
     if max_rows is not None and len(df) > max_rows:
         if SOURCE_COL in df.columns:
@@ -290,6 +375,20 @@ def train_pipeline(
     use_tfidf: bool = True,
     weak_supervision: bool = False,
 ) -> dict:
+    """Train the end-to-end Task 1 pipeline and persist all model artifacts and CV metrics.
+
+    Args:
+        train_path: Path to training features (Parquet or CSV).
+        models_dir: Destination directory for saved models, scalers, and `metadata.json`.
+        y_train_path: Optional path to ground-truth target labels if available.
+        n_splits: Number of GroupKFold cross-validation folds (grouped by `clean_text`).
+        max_rows: Optional parliament-stratified row cap for fast runs.
+        use_tfidf: Whether to fit Word + Char TF-IDF Ridge out-of-fold meta-features.
+        weak_supervision: Force unsupervised->supervised mode even if targets exist.
+
+    Returns:
+        Dictionary of training metadata, OOF Lin's CCC/RMSE/MAE metrics, and calibrators.
+    """
     t0 = time.time()
     models_dir.mkdir(parents=True, exist_ok=True)
 
@@ -443,6 +542,7 @@ def train_pipeline(
 
 
 def main() -> None:
+    """Parse CLI arguments and launch the Task 1 training pipeline."""
     parser = argparse.ArgumentParser(description="Train Task 1 model maximizing Lin's CCC.")
     parser.add_argument("--train", required=True, help="Path to x_train_final.parquet or .csv")
     parser.add_argument("--y-train", default=None, help="Optional path to separate y_train CSV/Parquet")

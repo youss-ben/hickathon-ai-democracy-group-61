@@ -24,9 +24,19 @@ def build_tabular_features(
     df: pd.DataFrame,
     feature_cols: List[str] | None = None,
 ) -> Tuple[pd.DataFrame, List[str]]:
-    """
-    Build clean numeric feature matrix from raw dataframe.
-    Avoids leakage and handles missing/unseen parliaments safely.
+    """Build a clean, leak-free numeric feature matrix shared identically by train and inference.
+
+    Engineers calendar features from `date`, numeric parliament/language indicators from
+    `source`, and domain interactions (NRC Valence/Arousal contrast, spread, and expressive
+    punctuation density), while sanitizing infinities and missing values into float32.
+
+    Args:
+        df: Raw input DataFrame of parliamentary speeches.
+        feature_cols: Optional list of base numeric feature names to retain (from training
+            metadata) so train and inference columns match exactly.
+
+    Returns:
+        Tuple of (engineered float32 feature DataFrame, list of base numeric column names).
     """
     exclude = {ID_COL, TEXT_COL, DATE_COL, SOURCE_COL, *TARGET_COLS}
     if feature_cols is None:

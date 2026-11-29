@@ -3,8 +3,9 @@ The present code is developed during a contest called « HI!CKATHON » organized
 at the request of HEC Paris and Institut Polytechnique de Paris, in the context
 of the Hi ! PARIS Center.
 
-Clean inference entrypoint for Sunday's 4:00-5:00 PM live code assessment
-(runs preprocessing + TF-IDF Ridge + GBDT fold-averaged inference + Lin's CCC calibration).
+Modular inference entrypoint for Task 1 Valence & Arousal prediction.
+Applies shared feature engineering, TF-IDF + Ridge meta-features, K-Fold GBDT
+fold-averaged inference, Lin's CCC calibration, and coverage-weighted blending.
 """
 import argparse
 import json
@@ -20,27 +21,32 @@ from src.modeling.features import build_tabular_features
 from src.modeling.train import apply_ccc_calibrator, transform_unsupervised_va
 
 
-def run_inference(
-    input_path: Path,
-    output_path: Path,
+def predict_dataframe(
+    df: pd.DataFrame,
     models_dir: Path = MODELS_DIR,
+    targets: list[str] | None = None,
 ) -> pd.DataFrame:
-    """Load input speeches, apply feature engineering + trained models + CCC calibration, save predictions."""
-    t0 = time.time()
+    """Apply feature engineering, TF-IDF Ridge, K-Fold GBDT, and CCC calibration to a DataFrame.
+
+    Args:
+        df: Input DataFrame containing parliamentary speech features and `clean_text`.
+        models_dir: Directory containing `metadata.json` and saved `.joblib` model artifacts.
+        targets: Optional subset of target column names to predict (defaults to both V and A).
+
+    Returns:
+        DataFrame with `id` and requested target prediction columns bounded in [0, 1].
+    """
     meta_path = models_dir / "metadata.json"
     if not meta_path.exists():
         raise FileNotFoundError(
             f"No trained model metadata found at {meta_path}. Run src/modeling/train.py first."
         )
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-
-    print(f"[predict] Loading {input_path} ...")
-    df = pd.read_parquet(input_path) if input_path.suffix == ".parquet" else pd.read_csv(input_path, low_memory=False)
+    target_list = targets if targets is not None else list(TARGET_COLS)
 
     X_tab, _ = build_tabular_features(df, feature_cols=meta["base_cols"])
 
     if meta.get("use_tfidf", False):
-        print("[predict] Computing TF-IDF + Ridge meta-features ...")
         bundle = joblib.load(models_dir / "tfidf_ridge.joblib")
         clean_texts = df[TEXT_COL].fillna("").astype(str)
         X_tfidf = hstack([
@@ -72,7 +78,8 @@ def run_inference(
     out = pd.DataFrame({ID_COL: df[ID_COL]})
     calibrators = meta.get("calibrators", {})
 
-    for j, tcol in enumerate(TARGET_COLS):
+    for tcol in target_list:
+        j = TARGET_COLS.index(tcol)
         fold_models = joblib.load(models_dir / f"lgbm_{tcol}.joblib")
         preds = np.mean([m.predict(X_tab) for m in fold_models], axis=0).astype(np.float32)
         if tcol in calibrators:
@@ -81,6 +88,19 @@ def run_inference(
             preds = ((1.0 - cov_w) * preds + cov_w * lex_est[:, j]).astype(np.float32)
         out[tcol] = np.clip(preds, 0.0, 1.0).astype(np.float32)
 
+    return out
+
+
+def run_inference(
+    input_path: Path,
+    output_path: Path,
+    models_dir: Path = MODELS_DIR,
+) -> pd.DataFrame:
+    """Load input speeches, apply feature engineering + trained models + CCC calibration, save predictions."""
+    t0 = time.time()
+    print(f"[predict] Loading {input_path} ...")
+    df = pd.read_parquet(input_path) if input_path.suffix == ".parquet" else pd.read_csv(input_path, low_memory=False)
+    out = predict_dataframe(df, models_dir=models_dir)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(output_path, index=False)
     print(f"[predict] Wrote {len(out):,} predictions to {output_path} in {time.time() - t0:.2f}s")
@@ -88,6 +108,7 @@ def run_inference(
 
 
 def main() -> None:
+    """Parse CLI arguments and run batch inference on an input Parquet or CSV file."""
     parser = argparse.ArgumentParser(description="Run inference for Hi!ckathon #7.")
     parser.add_argument("--input", required=True, help="Input CSV or Parquet file.")
     parser.add_argument("--output", required=True, help="Output predictions CSV path.")
