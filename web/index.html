@@ -1,65 +1,1142 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hi!ckathon #7 — Group 61 | AI &amp; Democracy</title>
+  <title>Observatoire des Débats Parlementaires — Hi!ckathon #7</title>
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="data/bundle.js"></script>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #f43f5e; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    header { padding: 3rem 1.5rem 2rem; text-align: center; border-bottom: 1px solid #334155; }
-    header h1 { margin: 0 0 0.5rem; font-size: 2.2rem; }
-    header p { margin: 0; color: var(--muted); max-width: 720px; margin-inline: auto; }
-    main { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem 4rem; display: grid; gap: 1.5rem; }
-    .card { background: var(--card); border-radius: 12px; padding: 1.5rem; border: 1px solid #334155; }
-    .badge { display: inline-block; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; margin-bottom: 0.75rem; }
-    .chart { width: 100%; height: 380px; }
-    footer { text-align: center; color: var(--muted); padding: 2rem; font-size: 0.85rem; }
+    :root {
+      --paper: #faf9f6;
+      --white: #ffffff;
+      --tint: #f3f1ec;
+      --rule: #e2dfd8;
+      --ink: #18181b;
+      --muted: #57534e;
+      --crimson: #b91c1c;
+      --ochre: #b45309;
+      --sage: #15803d;
+      --navy: #1e3a5f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3 {
+      font-family: Georgia, "Iowan Old Style", "Times New Roman", Times, serif;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    /* Editorial Masthead */
+    .masthead {
+      background: var(--white);
+      border-bottom: 1px solid var(--rule);
+    }
+    .masthead-top {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.7rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--rule);
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .lang-switch { display: flex; gap: 0.35rem; }
+    .lang-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 0.2rem 0.55rem;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+    .lang-btn:hover { color: var(--ink); }
+    .lang-btn.active { color: var(--ink); border-bottom-color: var(--crimson); }
+
+    .hero {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2.4rem 1.5rem 2.2rem;
+    }
+    .kicker {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--crimson);
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+    .hero h1 {
+      margin: 0 0 0.75rem;
+      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+      line-height: 1.14;
+      max-width: 860px;
+    }
+    .hero-lead {
+      margin: 0 0 1.4rem;
+      max-width: 780px;
+      font-size: 1.04rem;
+      color: var(--muted);
+    }
+
+    /* Step navigation bar */
+    .step-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 1.4rem;
+      border-top: 1px solid var(--rule);
+      padding-top: 1rem;
+      font-size: 0.85rem;
+    }
+    .step-nav a {
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 600;
+      border-bottom: 1px solid transparent;
+    }
+    .step-nav a:hover { color: var(--crimson); border-bottom-color: var(--crimson); }
+
+    /* Container & Sections */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+      display: grid;
+      gap: 2.25rem;
+    }
+    .section {
+      background: var(--white);
+      border: 1px solid var(--rule);
+      padding: 1.85rem 2rem;
+    }
+    .section-head {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 0.7rem;
+      margin-bottom: 1.35rem;
+    }
+    .section h2 { margin: 0 0 0.25rem; font-size: 1.45rem; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.93rem; }
+
+    /* 3-col grids */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.4rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 1.75rem; }
+
+    .guide-box {
+      border-top: 3px solid var(--ink);
+      padding-top: 0.75rem;
+    }
+    .guide-box.crimson { border-top-color: var(--crimson); }
+    .guide-box.ochre { border-top-color: var(--ochre); }
+    .guide-box.sage { border-top-color: var(--sage); }
+    .guide-box.navy { border-top-color: var(--navy); }
+    .guide-box h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+    .guide-box p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+    .source-note { margin-top: 0.45rem; font-size: 0.8rem; color: var(--navy); font-weight: 600; }
+
+    /* Parliament tabs */
+    .parl-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 0.85rem;
+      margin-bottom: 1rem;
+    }
+    .parl-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--rule);
+      padding: 0.42rem 0.9rem;
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+    .parl-btn:hover { border-color: var(--ink); color: var(--ink); }
+    .parl-btn.active { background: var(--ink); color: var(--white); border-color: var(--ink); }
+
+    .metric-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem; }
+    .metric-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 0.35rem 0.55rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .metric-btn.active { color: var(--crimson); border-bottom-color: var(--crimson); }
+
+    .chart { width: 100%; height: 350px; }
+
+    /* Search Bar */
+    .sub-block {
+      margin-top: 2rem;
+      padding-top: 1.6rem;
+      border-top: 1px solid var(--rule);
+    }
+    .search-wrap { max-width: 680px; position: relative; margin-top: 0.9rem; }
+    .search-box { display: flex; background: var(--white); border: 1.5px solid var(--ink); }
+    .search-box input {
+      flex: 1; border: none; outline: none;
+      padding: 0.7rem 0.95rem; font-size: 0.98rem; color: var(--ink); background: transparent;
+    }
+    .search-box button {
+      background: var(--ink); color: var(--white); border: none;
+      padding: 0.7rem 1.35rem; font-size: 0.86rem; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+    }
+    .search-box button:hover { background: var(--crimson); }
+    .suggestions {
+      position: absolute; left: 0; right: 0; top: 100%;
+      background: var(--white); border: 1px solid var(--ink); border-top: none;
+      z-index: 40; max-height: 240px; overflow-y: auto; display: none;
+    }
+    .sug-item {
+      padding: 0.52rem 0.95rem; cursor: pointer;
+      display: flex; justify-content: space-between;
+      border-bottom: 1px solid var(--rule); font-size: 0.9rem;
+    }
+    .sug-item:hover { background: var(--tint); }
+    .sug-meta { color: var(--muted); font-size: 0.8rem; }
+
+    .quick-words {
+      display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem;
+      margin: 0.8rem 0 1.25rem; font-size: 0.84rem; color: var(--muted); align-items: center;
+    }
+    .quick-btn {
+      background: none; border: none; border-bottom: 1px solid var(--rule);
+      padding: 0.1rem 0; color: var(--ink); font-size: 0.86rem; cursor: pointer;
+    }
+    .quick-btn:hover { color: var(--crimson); border-bottom-color: var(--crimson); }
+
+    .def-box {
+      background: var(--tint);
+      border-left: 3px solid var(--ink);
+      padding: 1rem 1.3rem;
+      margin-bottom: 1.25rem;
+    }
+    .def-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; margin-bottom: 0.35rem; }
+    .def-word { font-family: Georgia, serif; font-size: 1.5rem; font-weight: 700; text-transform: capitalize; }
+    .meta-tag { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+    .def-text { margin: 0; font-size: 0.96rem; color: var(--ink); }
+    .def-source { font-size: 0.78rem; color: var(--muted); margin-top: 0.35rem; }
+    .def-source a { color: var(--navy); }
+
+    .m-card { border-top: 2px solid var(--rule); padding-top: 0.8rem; }
+    .m-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+    .m-val { font-family: Georgia, serif; font-size: 1.75rem; font-weight: 700; margin: 0.2rem 0 0.15rem; }
+    .m-diff { font-size: 0.82rem; font-weight: 600; margin-bottom: 0.3rem; }
+    .m-explain { font-size: 0.83rem; color: var(--muted); margin: 0; }
+    .bar-track { height: 5px; background: var(--rule); margin: 0.4rem 0 0.45rem; }
+    .bar-fill { height: 100%; transition: width 0.3s ease; }
+
+    .quote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; margin-top: 1.15rem; }
+    .quote-box { background: var(--paper); border: 1px solid var(--rule); border-left: 3px solid var(--crimson); padding: 0.95rem 1.15rem; }
+    .quote-box.pos { border-left-color: var(--sage); }
+    .quote-meta { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 0.35rem; font-weight: 600; }
+    .quote-text { margin: 0; font-family: Georgia, serif; font-style: italic; font-size: 0.94rem; color: var(--ink); }
+
+    .party-note {
+      margin-top: 1.2rem; padding: 0.85rem 1.1rem;
+      background: var(--tint); border: 1px solid var(--rule);
+      font-size: 0.85rem; color: var(--muted);
+    }
+
+    /* Live Analyzer */
+    textarea {
+      width: 100%; min-height: 95px;
+      border: 1px solid var(--rule); background: var(--paper);
+      padding: 0.85rem 1rem; font-family: Georgia, serif; font-size: 0.97rem; color: var(--ink);
+    }
+    textarea:focus { outline: none; border-color: var(--ink); background: var(--white); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; align-items: center; }
+    .btn-soft {
+      background: var(--white); color: var(--ink); border: 1px solid var(--rule);
+      padding: 0.42rem 0.85rem; font-size: 0.83rem; cursor: pointer;
+    }
+    .btn-soft:hover { border-color: var(--ink); }
+    .btn-primary {
+      background: var(--ink); color: var(--white); border: 1px solid var(--ink);
+      padding: 0.48rem 1.2rem; font-size: 0.84rem; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--crimson); border-color: var(--crimson); }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.7rem; }
+    .chip { font-size: 0.78rem; padding: 0.2rem 0.6rem; border: 1px solid var(--rule); background: var(--tint); color: var(--ink); font-weight: 600; }
+    .chip-pos { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+    .chip-neg { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+
+    footer {
+      max-width: 1120px; margin: 0 auto; padding: 1.5rem 1.5rem 3rem;
+      border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.82rem;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <span class="badge">Hi! PARIS Hi!ckathon #7 · Group 61</span>
-    <h1>AI &amp; Democracy: Parliamentary Emotionality Explorer</h1>
-    <p>Analyzing Valence &amp; Arousal across French, US, UK, and Italian parliamentary speeches.</p>
+  <!-- 1. MASTHEAD & PROBLEMATIC -->
+  <header class="masthead">
+    <div class="masthead-top">
+      <span id="topbar-title">Observatoire Parlementaire · Groupe 61 · Hi!ckathon #7</span>
+      <div class="lang-switch" id="lang-switch">
+        <button class="lang-btn active" data-lang="fr">FR</button>
+        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="it">IT</button>
+      </div>
+    </div>
+
+    <div class="hero">
+      <span class="kicker" id="prob-badge">1. Problématique · IA &amp; Démocratie</span>
+      <h1 id="prob-title"></h1>
+      <p class="hero-lead" id="prob-sub"></p>
+
+      <nav class="step-nav">
+        <a href="#sec-guide" id="nav-1">1. Comment lire les scores</a>
+        <a href="#sec-explore" id="nav-2">2. Exploration des parlements &amp; des mots</a>
+        <a href="#sec-live" id="nav-3">3. Analyse de sentiment (Multilingual BERT)</a>
+        <a href="#sec-answer" id="nav-4">4. Réponse à la problématique</a>
+      </nav>
+    </div>
   </header>
 
-  <main>
-    <section class="card">
-      <h2>1. Emotionality Over Time Across Parliaments</h2>
-      <div id="chart-timeline" class="chart"></div>
+  <main class="container">
+    <!-- METHODOLOGY / HOW TO READ SCORES -->
+    <section class="section" id="sec-guide">
+      <div class="section-head">
+        <span class="kicker" id="guide-kicker">Repères méthodologiques</span>
+        <h2 id="guide-title"></h2>
+        <p class="subtitle" id="guide-sub"></p>
+      </div>
+      <div class="grid-3">
+        <div class="guide-box crimson"><h3 id="g1-t"></h3><p id="g1-p"></p></div>
+        <div class="guide-box ochre"><h3 id="g2-t"></h3><p id="g2-p"></p></div>
+        <div class="guide-box sage"><h3 id="g3-t"></h3><p id="g3-p"></p></div>
+      </div>
     </section>
 
-    <section class="card">
-      <h2>2. Where Is Emotionality Rising? (10 Parliamentary Themes)</h2>
-      <div id="chart-themes" class="chart"></div>
+    <!-- 2. DATA EXPLORATION & DATASET ANALYSIS -->
+    <section class="section" id="sec-explore">
+      <div class="section-head">
+        <span class="kicker" id="exp-kicker">2. Exploration des données</span>
+        <h2 id="parl-sec-title"></h2>
+        <p class="subtitle" id="parl-sec-sub"></p>
+      </div>
+
+      <div class="parl-bar" id="parl-bar">
+        <button class="parl-btn active" data-parl="all" id="btn-parl-all">Tous les parlements</button>
+        <button class="parl-btn" data-parl="italia">Parlamento Italiano</button>
+        <button class="parl-btn" data-parl="assemblee">Assemblée Nationale</button>
+        <button class="parl-btn" data-parl="senat">Sénat</button>
+        <button class="parl-btn" data-parl="uk_commons">House of Commons</button>
+        <button class="parl-btn" data-parl="us_congress">US Congress</button>
+      </div>
+
+      <div class="metric-tabs" id="metric-tabs">
+        <button class="metric-btn active" data-metric="aggressivity" id="mt-agg"></button>
+        <button class="metric-btn" data-metric="arousal" id="mt-aro"></button>
+        <button class="metric-btn" data-metric="valence" id="mt-val"></button>
+        <button class="metric-btn" data-metric="agg_slope_decade" id="mt-slp"></button>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h3 id="topic-heading" style="margin:0 0 0.35rem; font-size:1.05rem;"></h3>
+          <div id="chart-topics" class="chart"></div>
+        </div>
+        <div>
+          <h3 id="tl-heading" style="margin:0 0 0.35rem; font-size:1.05rem;"></h3>
+          <div id="chart-timeline" class="chart"></div>
+        </div>
+      </div>
+
+      <!-- 2B. WORD DECODER -->
+      <div class="sub-block" id="sec-word">
+        <h3 id="word-sec-title" style="margin:0 0 0.25rem; font-size:1.25rem;"></h3>
+        <p class="subtitle" id="word-sec-sub"></p>
+
+        <div class="search-wrap">
+          <div class="search-box">
+            <input id="word-input" type="text" autocomplete="off" />
+            <button id="word-search-btn" type="button">Rechercher</button>
+          </div>
+          <div class="suggestions" id="suggestions"></div>
+        </div>
+        <div class="quick-words" id="quick-words"></div>
+
+        <div class="def-box">
+          <div class="def-head">
+            <span class="def-word" id="res-word">—</span>
+            <span class="meta-tag" id="res-theme">—</span>
+            <span class="meta-tag" id="res-langs"></span>
+          </div>
+          <p class="def-text" id="res-def">—</p>
+          <div class="def-source" id="res-def-source"></div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 1.25rem;">
+          <div class="m-card">
+            <div class="m-title" id="lbl-w-agg"></div>
+            <div class="m-val" id="res-agg" style="color: var(--crimson);">—</div>
+            <div class="bar-track"><div class="bar-fill" id="bar-res-agg" style="width:0%; background: var(--crimson);"></div></div>
+            <div class="m-diff" id="res-agg-diff">—</div>
+            <p class="m-explain" id="exp-w-agg"></p>
+          </div>
+          <div class="m-card">
+            <div class="m-title" id="lbl-w-aro"></div>
+            <div class="m-val" id="res-aro" style="color: var(--ochre);">—</div>
+            <div class="bar-track"><div class="bar-fill" id="bar-res-aro" style="width:0%; background: var(--ochre);"></div></div>
+            <div class="m-diff" id="res-aro-diff">—</div>
+            <p class="m-explain" id="exp-w-aro"></p>
+          </div>
+          <div class="m-card">
+            <div class="m-title" id="lbl-w-val"></div>
+            <div class="m-val" id="res-val" style="color: var(--sage);">—</div>
+            <div class="bar-track"><div class="bar-fill" id="bar-res-val" style="width:0%; background: var(--sage);"></div></div>
+            <div class="m-diff" id="res-val-diff">—</div>
+            <p class="m-explain" id="exp-w-val"></p>
+          </div>
+        </div>
+
+        <h3 id="word-parl-heading" style="margin: 0.4rem 0 0.2rem; font-size: 1.05rem;"></h3>
+        <div id="chart-word-parls" class="chart" style="height: 300px;"></div>
+
+        <div class="quote-grid">
+          <div class="quote-box">
+            <div class="quote-meta" id="wq-agg-meta">—</div>
+            <p class="quote-text" id="wq-agg-text">—</p>
+          </div>
+          <div class="quote-box pos">
+            <div class="quote-meta" id="wq-pos-meta">—</div>
+            <p class="quote-text" id="wq-pos-text">—</p>
+          </div>
+        </div>
+
+        <div class="party-note" id="party-note"></div>
+      </div>
+    </section>
+
+    <!-- 3. PREDICTIONS & LIVE SENTIMENT MODEL -->
+    <section class="section" id="sec-live">
+      <div class="section-head">
+        <span class="kicker" id="live-kicker">3. Modèle d'analyse de sentiment</span>
+        <h2 id="live-title"></h2>
+        <p class="subtitle" id="live-sub"></p>
+      </div>
+
+      <textarea id="live-input"></textarea>
+      <div class="btn-row">
+        <button class="btn-soft" data-preset="fr" id="pr-fr"></button>
+        <button class="btn-soft" data-preset="en" id="pr-en"></button>
+        <button class="btn-soft" data-preset="it" id="pr-it"></button>
+        <button class="btn-primary" id="btn-analyze" type="button"></button>
+      </div>
+      <div id="bert-status" style="font-size:0.82rem; color:var(--navy); font-weight:600; margin-bottom:0.65rem;"></div>
+
+      <div class="grid-3" style="margin-top:0.5rem;">
+        <div class="m-card">
+          <div class="m-title" id="live-lbl-v"></div>
+          <div class="m-val" id="live-v" style="color:var(--sage);">—</div>
+          <div class="bar-track"><div class="bar-fill" id="bar-live-v" style="width:0%; background:var(--sage);"></div></div>
+          <div class="m-explain" id="live-v-raw"></div>
+        </div>
+        <div class="m-card">
+          <div class="m-title" id="live-lbl-a"></div>
+          <div class="m-val" id="live-a" style="color:var(--ochre);">—</div>
+          <div class="bar-track"><div class="bar-fill" id="bar-live-a" style="width:0%; background:var(--ochre);"></div></div>
+          <div class="m-explain" id="live-a-raw"></div>
+        </div>
+        <div class="m-card">
+          <div class="m-title" id="live-lbl-q"></div>
+          <div class="m-val" id="live-quad" style="font-size:1.2rem; color:var(--crimson);">—</div>
+          <div class="m-diff" id="live-agg-line" style="color:var(--crimson);">—</div>
+          <div class="m-explain" id="live-meta-line"></div>
+        </div>
+      </div>
+      <div class="chip-row" id="live-themes"></div>
+      <div class="chip-row" id="live-drivers"></div>
+    </section>
+
+    <!-- 4. ANSWER TO THE PROBLEMATIC (CONCLUSION) -->
+    <section class="section" id="sec-answer">
+      <div class="section-head">
+        <span class="kicker" id="ans-kicker">4. Réponse à la problématique</span>
+        <h2 id="ans-title"></h2>
+        <p class="subtitle" id="ans-sub"></p>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 1.5rem;">
+        <div class="guide-box crimson">
+          <h3 id="f1-t"></h3>
+          <p id="f1-p"></p>
+          <div class="source-note" id="f1-s"></div>
+        </div>
+        <div class="guide-box navy">
+          <h3 id="f2-t"></h3>
+          <p id="f2-p"></p>
+          <div class="source-note" id="f2-s"></div>
+        </div>
+        <div class="guide-box sage">
+          <h3 id="f3-t"></h3>
+          <p id="f3-p"></p>
+          <div class="source-note" id="f3-s"></div>
+        </div>
+      </div>
+
+      <h3 id="sl-heading" style="margin:0 0 0.25rem; font-size:1.05rem;"></h3>
+      <p class="subtitle" id="sl-sub" style="margin-bottom:0.5rem;"></p>
+      <div id="chart-slopes" class="chart" style="height:340px;"></div>
     </section>
   </main>
 
   <footer>
-    Developed during Hi!ckathon #7 (HEC Paris &amp; Institut Polytechnique de Paris — Hi! PARIS Center).
+    <span id="footer-txt"></span>
+    <span>HEC Paris · Institut Polytechnique de Paris · Hi! PARIS</span>
   </footer>
 
   <script>
-    // Placeholder demo charts — replace with JSON exported from src/analysis/
-    Plotly.newPlot("chart-timeline", [
-      { x: [2008, 2012, 2016, 2020, 2024], y: [0.28, 0.31, 0.34, 0.39, 0.44], name: "Assemblée Nationale", mode: "lines+markers" },
-      { x: [2008, 2012, 2016, 2020, 2024], y: [0.22, 0.24, 0.25, 0.29, 0.33], name: "US Congress", mode: "lines+markers" }
-    ], {
-      paper_bgcolor: "transparent", plot_bgcolor: "transparent", font: { color: "#f8fafc" },
-      margin: { t: 20, r: 20, b: 40, l: 50 }, yaxis: { title: "Mean Emotionality (Placeholder)" }
-    }, { responsive: true });
+    const I18N = {
+      fr: {
+        wikiLang: "fr",
+        topbar: "Observatoire Parlementaire · Groupe 61 · Hi!ckathon #7",
+        probBadge: "1. Problématique · IA & Démocratie",
+        probTitle: "Les débats parlementaires se radicalisent-ils partout — ou la tension bascule-t-elle vers de nouveaux sujets ?",
+        probSub: "À partir de 125 000 discours parlementaires réels (1988–2026) issus de 5 chambres (Assemblée Nationale, Sénat, House of Commons, US Congress et Parlamento Italiano), nous mesurons où et sur quels thèmes le ton se durcit réellement.",
+        nav1: "1. Comment lire les scores",
+        nav2: "2. Explorer les parlements & les mots",
+        nav3: "3. Tester un discours (Multilingual BERT)",
+        nav4: "4. Réponse à la problématique",
+        guideKicker: "Repères méthodologiques",
+        guideTitle: "Comment lire nos 3 indicateurs (tous notés de 0 à 100)",
+        guideSub: "Avant d'explorer les graphiques, voici ce que représente concrètement chaque score.",
+        g1t: "Agressivité (0 à 100)", g1p: "Mesure le niveau de confrontation d'un discours : proportion de mots à la fois négatifs et tendus (colère, crise, menace), lexique d'opposition et exclamations. Moyenne globale des débats : 10 / 100.",
+        g2t: "Intensité émotionnelle (0 à 100)", g2p: "Mesure l'énergie et l'urgence du propos (calme et procédural autour de 35–45 ; vif, passionné ou indigné au-delà de 60). Moyenne globale : 49 / 100.",
+        g3t: "Positivité / Tonalité (0 à 100)", g3p: "Indique si le propos est plutôt critique/négatif (sous 50) ou constructif/positif (au-dessus de 50), en tenant compte des négations. Moyenne globale : 56 / 100.",
+        expKicker: "2. Exploration des données et des résultats",
+        parlSecTitle: "Analyse par parlement et par grand thème politique",
+        parlSecSub: "Sélectionnez un parlement (par exemple le Parlement italien) pour comparer les 10 grands thèmes et leur évolution dans le temps.",
+        allParls: "Tous les parlements",
+        mtAgg: "Agressivité (0–100)", mtAro: "Intensité émotionnelle (0–100)", mtVal: "Positivité (0–100)", mtSlp: "Évolution / décennie",
+        topicHeading: "Classement des 10 thèmes dans le parlement sélectionné",
+        tlHeading: "Évolution annuelle de l'agressivité et de l'intensité",
+        wordSecTitle: "Décodeur : rechercher un mot entendu lors d'un débat",
+        wordSecSub: "Tapez n'importe quel mot (en français, anglais ou italien) pour lire sa définition et comparer son usage dans les 5 parlements.",
+        searchPlaceholder: "Ex : immigration, retraite, climat, démocratie, inflation…",
+        searchBtn: "Rechercher",
+        quickLabel: "Mots fréquents :",
+        quickWords: ["immigration", "retraite", "climat", "santé", "chômage", "budget", "intelligence artificielle", "démocratie", "inflation"],
+        themePrefix: "Thème",
+        freeSearch: "Mot hors dictionnaire parlementaire",
+        wikiLoading: "Recherche de la définition sur Wikipédia…",
+        wikiSource: "Source : Wikipédia",
+        builtinSource: "Source : Lexique de l'Observatoire",
+        lblAgg: "Agressivité (0–100)", lblAro: "Intensité émotionnelle (0–100)", lblVal: "Positivité (0–100)",
+        expAgg: "Moyenne d'agressivité des discours contenant ce terme.",
+        expAro: "Niveau moyen d'énergie / d'urgence des discours associés.",
+        expVal: "Tonalité moyenne (< 50 critique, > 50 constructive).",
+        ptsVsAvg: (s, d, b) => `${s}${d} pts vs moyenne des débats (${b})`,
+        wordParlHeading: "Comparaison de ce mot dans les 5 parlements (nombre de discours entre parenthèses)",
+        partyNote: "Transparence sur les partis politiques : le jeu de données officiel du Hi!ckathon est anonymisé et ne fournit pas le parti politique de chaque orateur ; les chiffres ci-dessus sont donc ventilés par parlement. Connecté aux données ouvertes parlementaires (NosDéputés.fr, TheyWorkForYou, OpenPolis), le même module ventile chaque mot par groupe politique.",
+        liveKicker: "3. Prédiction & Analyse de sentiment",
+        liveTitle: "Tester un extrait de débat avec le modèle Multilingual BERT",
+        liveSub: "Collez une phrase en français, anglais ou italien : le modèle pré-entraîné Multilingual BERT (5 classes de sentiment) calcule sa positivité, son intensité et son agressivité en direct.",
+        livePlaceholder: "Collez un extrait de discours parlementaire ici…",
+        prFr: "Exemple FR (Retraites)", prEn: "Exemple EN (Climat)", prIt: "Exemple IT (Immigration)",
+        btnAnalyze: "Analyser ce discours",
+        bertReady: "Modèle Multilingual BERT prêt dans votre navigateur (FR / EN / IT).",
+        bertLoading: "Chargement du modèle Multilingual BERT dans le navigateur…",
+        liveLblV: "Positivité (0–100)", liveLblA: "Intensité émotionnelle (0–100)", liveLblQ: "Profil estimé",
+        verdictV: (v) => v >= 0.60 ? "Ton clairement positif / constructif" : v <= 0.48 ? "Ton critique / négatif" : "Ton neutre / équilibré",
+        verdictA: (a) => a >= 0.56 ? "Discours très vif / passionné" : a <= 0.42 ? "Discours calme / posé" : "Intensité modérée",
+        aggLabel: "Agressivité",
+        wordsUnit: "mots",
+        generalTheme: "Débat général",
+        quads: { hotNeg: "Opposition vive", hotPos: "Enthousiasme / urgence", calmNeg: "Critique posée", calmPos: "Consensus constructif" },
+        ansKicker: "4. Conclusion · Réponse à la problématique",
+        ansTitle: "Non, l'émotionalisation n'est pas uniforme : elle bascule vers les crises et les nouvelles technologies",
+        ansSub: "Voici ce que démontrent nos modèles statistiques sur 125 000 discours (et d'où provient exactement chaque chiffre).",
+        f1t: "1. Le numérique et l'IA : le sujet qui se tend le plus vite",
+        f1p: "En contrôlant le parlement et la longueur du discours, « Numérique, IA & info » est le thème dont l'intensité émotionnelle progresse le plus vite au fil des décennies (hausse statistiquement confirmée à 99,8 % de confiance), alors qu'il partait du ton le plus technique et neutre.",
+        f1s: "Origine : régression à effets fixes (Thème × Décennie, 125 000 discours, robuste sur discours ≥ 15 mots).",
+        f2t: "2. Des lignes de fracture propres à chaque pays",
+        f2p: "Le score moyen d'agressivité (sur 100) atteint son maximum sur l'Immigration en France (21/100 à l'Assemblée, 17/100 au Sénat), sur International & Défense au Royaume-Uni (17/100) et aux États-Unis (20/100), et sur Santé & Crise sanitaire (17/100) + Immigration (17/100) en Italie.",
+        f2s: "Origine : moyenne de l'indice d'agressivité (0–100) par thème dans chacun des 5 parlements.",
+        f3t: "3. Les débats économiques classiques ne s'emballent pas",
+        f3p: "La décomposition Shift-Share (2007–2012 vs. 2019–2025) montre que l'émotionalité globale reste stable : les sujets traditionnels (Finances publiques, Économie, Retraites) se sont légèrement apaisés, tandis que la tension se déplace vers les crises et l'IA.",
+        f3s: "Origine : décomposition Shift-Share (effet d'agenda vs. escalade interne à chaque thème).",
+        slHeading: "Preuve visuelle : évolution de l'émotionalité par thème (au-delà de l'effet du sujet)",
+        slSub: "À droite de 0 (rouge) = thèmes qui deviennent plus émotionnels au fil des décennies, à parlement et longueur égaux. À gauche de 0 (vert) = thèmes qui se refroidissent.",
+        footer: "Développé lors du Hi!ckathon #7 · Groupe 61."
+      },
+      en: {
+        wikiLang: "en",
+        topbar: "Parliamentary Observatory · Group 61 · Hi!ckathon #7",
+        probBadge: "1. Research Question · AI & Democracy",
+        probTitle: "Are parliaments becoming more emotional everywhere — or is tension shifting to new battlegrounds?",
+        probSub: "Using 125,000 real parliamentary speeches (1988–2026) across 5 chambers (Assemblée Nationale, Sénat, House of Commons, US Congress, and Parlamento Italiano), we measure where and on which topics rhetoric actually intensifies.",
+        nav1: "1. How to read the scores",
+        nav2: "2. Explore parliaments & words",
+        nav3: "3. Live sentiment model (Multilingual BERT)",
+        nav4: "4. Answer to our question",
+        guideKicker: "Methodology at a glance",
+        guideTitle: "How to read our 3 indicators (all on a 0–100 scale)",
+        guideSub: "Before exploring the charts, here is what each score concretely measures.",
+        g1t: "Aggressivity (0 to 100)", g1p: "Measures conflictual tone: share of strongly negative high-intensity words (anger, threat, crisis), confrontation language, and exclamations. Debate average: 10 / 100.",
+        g2t: "Emotional Intensity (0 to 100)", g2p: "Measures energy and urgency (calm & procedural around 35–45; heated, passionate, or urgent above 60). Global average: 49 / 100.",
+        g3t: "Positivity / Tone (0 to 100)", g3p: "Indicates critical/negative (< 50) vs. constructive/positive (> 50) orientation, accounting for negations. Global average: 56 / 100.",
+        expKicker: "2. Data exploration & dataset analysis",
+        parlSecTitle: "Analysis by parliament and policy theme",
+        parlSecSub: "Select a parliament (e.g. Italian Parliament) to compare the 10 policy themes and their evolution over time.",
+        allParls: "All parliaments",
+        mtAgg: "Aggressivity (0–100)", mtAro: "Emotional Intensity (0–100)", mtVal: "Positivity (0–100)", mtSlp: "Change / decade",
+        topicHeading: "Ranking of the 10 themes in the selected parliament",
+        tlHeading: "Annual evolution of aggressivity and intensity",
+        wordSecTitle: "Decoder: search any word heard in a debate",
+        wordSecSub: "Type any word (in English, French, or Italian) to read its definition and compare its tone across all 5 parliaments.",
+        searchPlaceholder: "e.g. immigration, climate, democracy, health, inflation…",
+        searchBtn: "Search",
+        quickLabel: "Popular terms:",
+        quickWords: ["immigration", "pensions", "climate", "health", "unemployment", "budget", "artificial intelligence", "democracy", "inflation"],
+        themePrefix: "Theme",
+        freeSearch: "Term outside parliamentary dictionary",
+        wikiLoading: "Fetching definition from Wikipedia…",
+        wikiSource: "Source: Wikipedia",
+        builtinSource: "Source: Observatory Glossary",
+        lblAgg: "Aggressivity (0–100)", lblAro: "Emotional Intensity (0–100)", lblVal: "Positivity (0–100)",
+        expAgg: "Average aggressivity of speeches containing this term.",
+        expAro: "Average emotional energy / urgency of matching speeches.",
+        expVal: "Average tone (< 50 critical, > 50 constructive).",
+        ptsVsAvg: (s, d, b) => `${s}${d} pts vs. debate average (${b})`,
+        wordParlHeading: "Comparison across all 5 parliaments (speech count in parentheses)",
+        partyNote: "Transparency on political parties: the official Hi!ckathon dataset is anonymized and omits speaker party labels; results are therefore shown by parliament. Connected to open parliamentary records (NosDéputés.fr, TheyWorkForYou, OpenPolis), this module breaks down every word by political party.",
+        liveKicker: "3. Prediction & Sentiment Analysis",
+        liveTitle: "Test a debate excerpt live with Multilingual BERT",
+        liveSub: "Paste a speech in English, French, or Italian: pre-trained Multilingual BERT (5-class sentiment) computes positivity, emotional intensity, and aggressivity directly in your browser.",
+        livePlaceholder: "Paste a parliamentary speech excerpt here…",
+        prFr: "FR Example (Pensions)", prEn: "EN Example (Climate)", prIt: "IT Example (Immigration)",
+        btnAnalyze: "Analyze speech",
+        bertReady: "Multilingual BERT ready in your browser (EN / FR / IT).",
+        bertLoading: "Loading Multilingual BERT in your browser…",
+        liveLblV: "Positivity (0–100)", liveLblA: "Emotional Intensity (0–100)", liveLblQ: "Estimated profile",
+        verdictV: (v) => v >= 0.60 ? "Clearly positive / constructive tone" : v <= 0.48 ? "Critical / negative tone" : "Balanced / neutral tone",
+        verdictA: (a) => a >= 0.56 ? "Heated / passionate delivery" : a <= 0.42 ? "Calm / measured delivery" : "Moderate intensity",
+        aggLabel: "Aggressivity",
+        wordsUnit: "words",
+        generalTheme: "General debate",
+        quads: { hotNeg: "Heated opposition", hotPos: "Enthusiastic / urgent", calmNeg: "Measured criticism", calmPos: "Constructive consensus" },
+        ansKicker: "4. Conclusion · Answer to our research question",
+        ansTitle: "No, emotional escalation is not uniform — it is shifting toward crises and emerging tech",
+        ansSub: "What our statistical models prove across 125,000 speeches (and exactly where every number comes from).",
+        f1t: "1. Digital & AI is escalating the fastest",
+        f1p: "Controlling for parliament and speech length, 'Digital, AI & Info' shows the sharpest upward emotional trend per decade (statistically significant at 99.8% confidence), despite starting as the most technical, neutral theme.",
+        f1s: "Source: Fixed-effects OLS regression (Theme × Decade, 125,000 speeches, robust on speeches ≥ 15 words).",
+        f2t: "2. Distinct national flashpoints",
+        f2p: "Mean aggressivity (0–100) peaks on Immigration in France (21/100 Assemblée, 17/100 Sénat), International & Defense in the UK (17/100) and US (20/100), and Health Crisis (17/100) + Immigration (17/100) in Italy.",
+        f2s: "Source: Mean Aggressivity index (0–100) per policy theme in each of the 5 parliaments.",
+        f3t: "3. Traditional economic topics slightly cooled",
+        f3p: "Shift-Share decomposition (2007–2012 vs. 2019–2025) shows flat overall averages: classic economic debates (Public Finance, Economy, Pensions) cooled slightly while tension shifted toward crises and AI.",
+        f3s: "Source: Oaxaca-Blinder / Kitagawa Shift-Share decomposition (agenda shift vs. within-topic escalation).",
+        slHeading: "Visual evidence: emotionality trend by topic (beyond topic baseline)",
+        slSub: "Right of 0 (red) = topics becoming more emotional over decades, holding parliament & speech length constant. Left of 0 (green) = cooling topics.",
+        footer: "Developed during Hi!ckathon #7 · Group 61."
+      },
+      it: {
+        wikiLang: "it",
+        topbar: "Osservatorio Parlamentare · Gruppo 61 · Hi!ckathon #7",
+        probBadge: "1. Problematica · IA & Democrazia",
+        probTitle: "I dibattiti parlamentari si radicalizzano ovunque — o la tensione si sposta su nuovi temi?",
+        probSub: "Su 125.000 discorsi parlamentari reali (1988–2026) provenienti da 5 camere (Parlamento Italiano, Assemblée, Sénat, House of Commons e US Congress), misuriamo dove e su quali temi il tono cresce davvero.",
+        nav1: "1. Come leggere gli indicatori",
+        nav2: "2. Esplora parlamenti e parole",
+        nav3: "3. Modello di sentiment (Multilingual BERT)",
+        nav4: "4. Risposta alla problematica",
+        guideKicker: "Guida rapida",
+        guideTitle: "Come leggere i nostri 3 indicatori (tutti su scala 0–100)",
+        guideSub: "Prima di esplorare i grafici, ecco cosa misura concretamente ciascun punteggio.",
+        g1t: "Aggressività (0 a 100)", g1p: "Misura il tono conflittuale: parole fortemente negative e intense (rabbia, minaccia, crisi), linguaggio di scontro ed esclamazioni. Media globale: 10 / 100.",
+        g2t: "Intensità emotiva (0 a 100)", g2p: "Misura l'energia e l'urgenza del discorso (calmo e tecnico intorno a 35–45; acceso o indignato oltre 60). Media globale: 49 / 100.",
+        g3t: "Positività / Tono (0 a 100)", g3p: "Indica se il discorso è critico/negativo (< 50) o costruttivo/positivo (> 50), tenendo conto delle negazioni. Media globale: 56 / 100.",
+        expKicker: "2. Esplorazione dei dati e analisi",
+        parlSecTitle: "Analisi per parlamento e grande tema politico",
+        parlSecSub: "Seleziona un parlamento (es. Parlamento Italiano) per confrontare i 10 grandi temi e la loro evoluzione nel tempo.",
+        allParls: "Tutti i parlamenti",
+        mtAgg: "Aggressività (0–100)", mtAro: "Intensità emotiva (0–100)", mtVal: "Positività (0–100)", mtSlp: "Variazione / decennio",
+        topicHeading: "Classifica dei 10 temi nel parlamento selezionato",
+        tlHeading: "Evoluzione annuale di aggressività e intensità",
+        wordSecTitle: "Decodificatore: cerca una parola sentita in dibattito",
+        wordSecSub: "Scrivi qualsiasi parola (in italiano, francese o inglese) per leggerne la definizione e confrontarne l'uso nei 5 parlamenti.",
+        searchPlaceholder: "Es: immigrazione, clima, democrazia, salute, inflazione…",
+        searchBtn: "Cerca",
+        quickLabel: "Parole frequenti:",
+        quickWords: ["immigrazione", "pensione", "clima", "salute", "disoccupazione", "bilancio", "intelligenza artificiale", "democrazia", "inflazione"],
+        themePrefix: "Tema",
+        freeSearch: "Termine fuori dizionario parlamentare",
+        wikiLoading: "Ricerca della definizione su Wikipedia…",
+        wikiSource: "Fonte: Wikipedia",
+        builtinSource: "Fonte: Glossario dell'Osservatorio",
+        lblAgg: "Aggressività (0–100)", lblAro: "Intensità emotiva (0–100)", lblVal: "Positività (0–100)",
+        expAgg: "Aggressività media dei discorsi che contengono questo termine.",
+        expAro: "Livello medio di energia / urgenza dei discorsi associati.",
+        expVal: "Tono medio (< 50 critico, > 50 costruttivo).",
+        ptsVsAvg: (s, d, b) => `${s}${d} pt rispetto alla media (${b})`,
+        wordParlHeading: "Confronto di questa parola nei 5 parlamenti (numero di discorsi tra parentesi)",
+        partyNote: "Trasparenza sui partiti politici: il dataset ufficiale dell'Hi!ckathon è anonimizzato e non include il partito politico di ciascun oratore; i dati sono quindi suddivisi per parlamento. Collegato agli archivi aperti (OpenPolis, NosDéputés.fr, TheyWorkForYou), lo stesso modulo suddivide ogni parola per gruppo politico.",
+        liveKicker: "3. Previsione e Analisi del Sentiment",
+        liveTitle: "Analizza un estratto di dibattito con Multilingual BERT",
+        liveSub: "Incolla una frase in italiano, francese o inglese: il modello pre-addestrato Multilingual BERT (5 classi di sentiment) calcola positività, intensità emotiva e aggressività nel browser.",
+        livePlaceholder: "Incolla qui un estratto di discorso parlamentare…",
+        prFr: "Esempio FR (Pensioni)", prEn: "Esempio EN (Clima)", prIt: "Esempio IT (Immigrazione)",
+        btnAnalyze: "Analizza il discorso",
+        bertReady: "Modello Multilingual BERT pronto nel browser (IT / FR / EN).",
+        bertLoading: "Caricamento di Multilingual BERT nel browser…",
+        liveLblV: "Positività (0–100)", liveLblA: "Intensità emotiva (0–100)", liveLblQ: "Profilo stimato",
+        verdictV: (v) => v >= 0.60 ? "Tono chiaramente positivo / costruttivo" : v <= 0.48 ? "Tono critico / negativo" : "Tono equilibrato / neutro",
+        verdictA: (a) => a >= 0.56 ? "Discorso molto acceso / appassionato" : a <= 0.42 ? "Discorso calmo / pacato" : "Intensità moderata",
+        aggLabel: "Aggressività",
+        wordsUnit: "parole",
+        generalTheme: "Dibattito generale",
+        quads: { hotNeg: "Opposizione accesa", hotPos: "Entusiasmo / urgenza", calmNeg: "Critica pacata", calmPos: "Consenso costruttivo" },
+        ansKicker: "4. Conclusione · Risposta alla problematica",
+        ansTitle: "No, l'escalation non è uniforme: si sposta verso le crisi e le nuove tecnologie",
+        ansSub: "Ecco cosa dimostrano i nostri modelli statistici su 125.000 discorsi (e da dove viene esattamente ogni dato).",
+        f1t: "1. Digitale e IA: il tema che cresce più rapidamente",
+        f1p: "A parità di parlamento e lunghezza del discorso, «Digitale, IA & info» registra l'aumento emotivo più rapido per decennio (confermato al 99,8% di confidenza), pur partendo come il tema più tecnico e neutro.",
+        f1s: "Origine: regressione OLS a effetti fissi (Tema × Decennio, 125.000 discorsi, robusta su discorsi ≥ 15 parole).",
+        f2t: "2. Fratture nazionali distinte",
+        f2p: "L'aggressività media (0–100) tocca il massimo sull'Immigrazione in Francia (21/100 Assemblée, 17/100 Sénat), su Difesa in UK (17/100) e USA (20/100), e su Salute (17/100) + Immigrazione (17/100) in Italia.",
+        f2s: "Origine: media dell'indice di aggressività (0–100) per tema in ciascuno dei 5 parlamenti.",
+        f3t: "3. I temi economici classici si sono leggermente raffreddati",
+        f3p: "La scomposizione Shift-Share (2007–2012 vs. 2019–2025) mostra una media stabile: i dibattiti economici tradizionali (Finanze, Economia, Pensioni) si sono placati mentre la tensione si sposta verso crisi e IA.",
+        f3s: "Origine: scomposizione Shift-Share (cambio d'agenda vs. escalation interna a ciascun tema).",
+        slHeading: "Prova visiva: evoluzione dell'emotività per tema (oltre il livello di base del tema)",
+        slSub: "A destra dello 0 (rosso) = temi che diventano più emotivi nei decenni, a parità di parlamento e lunghezza. A sinistra dello 0 (verde) = temi in raffreddamento.",
+        footer: "Sviluppato durante Hi!ckathon #7 · Gruppo 61."
+      }
+    };
 
-    Plotly.newPlot("chart-themes", [{
-      type: "bar",
-      x: ["Économie", "Finances", "Retraites", "Immigration", "Europe", "Climat", "Santé", "Institutions", "Défense", "Numérique/IA"],
-      y: [0.31, 0.27, 0.42, 0.48, 0.36, 0.39, 0.35, 0.44, 0.41, 0.33],
-      marker: { color: "#f43f5e" }
-    }], {
-      paper_bgcolor: "transparent", plot_bgcolor: "transparent", font: { color: "#f8fafc" },
-      margin: { t: 20, r: 20, b: 80, l: 50 }, yaxis: { title: "Theme Score (Placeholder)" }
-    }, { responsive: true });
+    let lang = "fr";
+    let WORD_DB = window.__WORD_DB__ || null;
+    let DASH = window.__DASH__ || null;
+    let THEMES_MAP = window.__THEMES__ || {};
+    let bertPipe = null;
+    let bertLoading = false;
+    let currentWordQuery = "immigration";
+    let currentParl = "all";
+    let currentMetric = "aggressivity";
+
+    const PARL_NAMES = {
+      assemblee: "Assemblée (FR)",
+      senat: "Sénat (FR)",
+      uk_commons: "Commons (UK)",
+      us_congress: "Congress (US)",
+      italia: "Parlamento (IT)",
+    };
+
+    const LAYOUT_EDITORIAL = {
+      paper_bgcolor: "transparent",
+      plot_bgcolor: "transparent",
+      font: { color: "#18181b", family: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif", size: 12 },
+    };
+
+    const PRESETS = {
+      fr: "C'est un scandale absolu ! Votre réforme des retraites détruit la solidarité nationale et aggrave le chômage ! Nous refusons cette politique brutale !",
+      en: "I warmly thank my honourable colleagues for their constructive cooperation on climate and clean energy investment. Together we can build a fairer economy.",
+      it: "Questa crisi sull'immigrazione e la sicurezza in Europa è inaccettabile! Il governo deve agire subito per difendere i cittadini e la sovranità nazionale!"
+    };
+
+    function applyLanguage(newLang) {
+      lang = newLang;
+      document.documentElement.lang = lang;
+      document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+      const t = I18N[lang];
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt("topbar-title", t.topbar);
+      setTxt("prob-badge", t.probBadge);
+      setTxt("prob-title", t.probTitle);
+      setTxt("prob-sub", t.probSub);
+      setTxt("nav-1", t.nav1); setTxt("nav-2", t.nav2); setTxt("nav-3", t.nav3); setTxt("nav-4", t.nav4);
+
+      setTxt("guide-kicker", t.guideKicker); setTxt("guide-title", t.guideTitle); setTxt("guide-sub", t.guideSub);
+      setTxt("g1-t", t.g1t); setTxt("g1-p", t.g1p);
+      setTxt("g2-t", t.g2t); setTxt("g2-p", t.g2p);
+      setTxt("g3-t", t.g3t); setTxt("g3-p", t.g3p);
+
+      setTxt("exp-kicker", t.expKicker);
+      setTxt("parl-sec-title", t.parlSecTitle); setTxt("parl-sec-sub", t.parlSecSub);
+      setTxt("btn-parl-all", t.allParls);
+      setTxt("mt-agg", t.mtAgg); setTxt("mt-aro", t.mtAro); setTxt("mt-val", t.mtVal); setTxt("mt-slp", t.mtSlp);
+      setTxt("topic-heading", t.topicHeading); setTxt("tl-heading", t.tlHeading);
+
+      setTxt("word-sec-title", t.wordSecTitle); setTxt("word-sec-sub", t.wordSecSub);
+      document.getElementById("word-input").placeholder = t.searchPlaceholder;
+      setTxt("word-search-btn", t.searchBtn);
+      const qw = document.getElementById("quick-words");
+      qw.innerHTML = `<span>${t.quickLabel}</span>` + t.quickWords.map(w => `<button class="quick-btn" type="button" data-word="${w}">${w}</button>`).join("");
+      qw.querySelectorAll(".quick-btn").forEach(b => b.addEventListener("click", () => searchWord(b.dataset.word)));
+
+      setTxt("lbl-w-agg", t.lblAgg); setTxt("lbl-w-aro", t.lblAro); setTxt("lbl-w-val", t.lblVal);
+      setTxt("exp-w-agg", t.expAgg); setTxt("exp-w-aro", t.expAro); setTxt("exp-w-val", t.expVal);
+      setTxt("word-parl-heading", t.wordParlHeading);
+      setTxt("party-note", t.partyNote);
+
+      setTxt("live-kicker", t.liveKicker); setTxt("live-title", t.liveTitle); setTxt("live-sub", t.liveSub);
+      document.getElementById("live-input").placeholder = t.livePlaceholder;
+      setTxt("pr-fr", t.prFr); setTxt("pr-en", t.prEn); setTxt("pr-it", t.prIt);
+      setTxt("btn-analyze", t.btnAnalyze);
+      setTxt("live-lbl-v", t.liveLblV); setTxt("live-lbl-a", t.liveLblA); setTxt("live-lbl-q", t.liveLblQ);
+      if (bertPipe) setTxt("bert-status", t.bertReady);
+
+      setTxt("ans-kicker", t.ansKicker); setTxt("ans-title", t.ansTitle); setTxt("ans-sub", t.ansSub);
+      setTxt("f1-t", t.f1t); setTxt("f1-p", t.f1p); setTxt("f1-s", t.f1s);
+      setTxt("f2-t", t.f2t); setTxt("f2-p", t.f2p); setTxt("f2-s", t.f2s);
+      setTxt("f3-t", t.f3t); setTxt("f3-p", t.f3p); setTxt("f3-s", t.f3s);
+      setTxt("sl-heading", t.slHeading); setTxt("sl-sub", t.slSub);
+      setTxt("footer-txt", t.footer);
+
+      if (DASH) { selectParliament(currentParl); renderGlobalSlopes(); }
+      if (WORD_DB) searchWord(currentWordQuery);
+      if (bertPipe) runLiveAnalysis();
+    }
+
+    async function init() {
+      // Uses embedded bundle.js first (works even via file://), with fetch fallback on HTTP
+      if (!WORD_DB || !DASH) {
+        const [wRes, dRes, lRes] = await Promise.all([
+          fetch("data/word_index.json"),
+          fetch("data/dashboard_data.json"),
+          fetch("data/live_model.json").catch(() => null),
+        ]);
+        WORD_DB = await wRes.json();
+        DASH = await dRes.json();
+        if (lRes && lRes.ok) {
+          const lm = await lRes.json();
+          THEMES_MAP = lm.themes || {};
+        }
+      }
+      document.getElementById("live-input").value = PRESETS.fr;
+      applyLanguage("fr");
+      runLiveAnalysis();
+    }
+
+    function normalizeStr(s) {
+      return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    }
+
+    async function fetchWikipediaDef(query, wikiLang) {
+      try {
+        const url = `https://${wikiLang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
+        const r = await fetch(url);
+        if (!r.ok) return null;
+        const j = await r.json();
+        if (j.extract && j.type !== "disambiguation") return { text: j.extract, url: j.content_urls?.desktop?.page || "" };
+      } catch (e) {}
+      return null;
+    }
+
+    async function searchWord(rawQuery) {
+      const q = (rawQuery || "").trim();
+      if (!q || !WORD_DB) return;
+      currentWordQuery = q;
+      const t = I18N[lang];
+      document.getElementById("word-input").value = q;
+      document.getElementById("suggestions").style.display = "none";
+
+      const nq = normalizeStr(q);
+      let entry = WORD_DB.words.find(w =>
+        normalizeStr(w.fr) === nq || normalizeStr(w.en) === nq || normalizeStr(w.it) === nq
+      );
+      if (!entry) {
+        entry = WORD_DB.words.find(w =>
+          normalizeStr(w.fr).includes(nq) || normalizeStr(w.en).includes(nq) || normalizeStr(w.it).includes(nq)
+        );
+      }
+
+      const displayTerm = entry ? (entry[lang] || entry.fr) : q;
+      document.getElementById("res-word").textContent = displayTerm;
+      document.getElementById("res-theme").textContent = entry ? `${t.themePrefix} : ${entry.theme}` : t.freeSearch;
+      document.getElementById("res-langs").textContent = entry ? `FR: ${entry.fr} · EN: ${entry.en} · IT: ${entry.it}` : "";
+
+      const defEl = document.getElementById("res-def");
+      const srcEl = document.getElementById("res-def-source");
+      if (lang === "fr" && entry && entry.definition) {
+        defEl.textContent = entry.definition;
+        srcEl.textContent = t.builtinSource;
+      } else {
+        defEl.textContent = t.wikiLoading;
+        srcEl.textContent = "";
+        const wiki = await fetchWikipediaDef(displayTerm, t.wikiLang);
+        if (wiki) {
+          defEl.textContent = wiki.text.split(". ").slice(0, 2).join(". ") + ".";
+          srcEl.innerHTML = wiki.url ? `${t.wikiSource} : <a href="${wiki.url}" target="_blank" rel="noopener">${displayTerm}</a>` : t.wikiSource;
+        } else if (entry && entry.definition) {
+          defEl.textContent = entry.definition;
+          srcEl.textContent = t.builtinSource;
+        } else {
+          defEl.textContent = `${displayTerm} (${entry ? entry.theme : t.freeSearch}).`;
+          srcEl.textContent = "";
+        }
+      }
+
+      const base = WORD_DB.baseline;
+      if (entry) {
+        setWordMetric("res-agg", "bar-res-agg", "res-agg-diff", entry.aggressivity, base.aggressivity, true);
+        setWordMetric("res-aro", "bar-res-aro", "res-aro-diff", entry.arousal, base.arousal, true);
+        setWordMetric("res-val", "bar-res-val", "res-val-diff", entry.valence, base.valence, false);
+        renderWordParlChart(entry);
+
+        if (entry.quote_agg) {
+          document.getElementById("wq-agg-meta").textContent = `${entry.quote_agg.parliament} (${entry.quote_agg.year}) · ${t.aggLabel} ${entry.quote_agg.aggressivity}/100`;
+          document.getElementById("wq-agg-text").textContent = `« ${entry.quote_agg.text}… »`;
+        }
+        if (entry.quote_pos) {
+          document.getElementById("wq-pos-meta").textContent = `${entry.quote_pos.parliament} (${entry.quote_pos.year}) · ${t.mtVal} ${entry.quote_pos.valence}/100`;
+          document.getElementById("wq-pos-text").textContent = `« ${entry.quote_pos.text}… »`;
+        }
+      } else {
+        ["res-agg", "res-aro", "res-val"].forEach(id => document.getElementById(id).textContent = "—");
+        ["res-agg-diff", "res-aro-diff", "res-val-diff"].forEach(id => document.getElementById(id).textContent = t.freeSearch);
+        Plotly.purge("chart-word-parls");
+      }
+    }
+
+    function setWordMetric(valId, barId, diffId, val, baseVal, higherIsTense) {
+      const t = I18N[lang];
+      document.getElementById(valId).textContent = `${val.toFixed(1)} / 100`;
+      document.getElementById(barId).style.width = `${Math.min(100, Math.max(0, val))}%`;
+      const delta = val - baseVal;
+      const sign = delta >= 0 ? "+" : "";
+      const el = document.getElementById(diffId);
+      el.textContent = t.ptsVsAvg(sign, delta.toFixed(1), baseVal.toFixed(1));
+      el.style.color = higherIsTense ? (delta > 1 ? "#b91c1c" : "#15803d") : (delta >= 0 ? "#15803d" : "#b91c1c");
+    }
+
+    function renderWordParlChart(entry) {
+      const t = I18N[lang];
+      const keys = Object.keys(PARL_NAMES).filter(k => entry.parliaments[k]);
+      const labels = keys.map(k => `${PARL_NAMES[k]} (${entry.parliaments[k].n})`);
+      Plotly.newPlot("chart-word-parls", [
+        { type: "bar", name: t.mtAgg, x: labels, y: keys.map(k => entry.parliaments[k].aggressivity), marker: { color: "#b91c1c" } },
+        { type: "bar", name: t.mtAro, x: labels, y: keys.map(k => entry.parliaments[k].arousal), marker: { color: "#b45309" } },
+        { type: "bar", name: t.mtVal, x: labels, y: keys.map(k => entry.parliaments[k].valence), marker: { color: "#15803d" } },
+      ], {
+        ...LAYOUT_EDITORIAL,
+        barmode: "group",
+        margin: { t: 25, r: 20, b: 50, l: 45 },
+        yaxis: { title: "0–100", range: [0, 85], gridcolor: "#e2dfd8" },
+        legend: { orientation: "h", y: 1.15 },
+      }, { responsive: true });
+    }
+
+    function selectParliament(parlId) {
+      currentParl = parlId;
+      document.querySelectorAll(".parl-btn").forEach(b => b.classList.toggle("active", b.dataset.parl === parlId));
+      const p = DASH.parliaments[parlId];
+      if (!p) return;
+      renderTopicChart(p);
+      renderTimeline(p);
+    }
+
+    function renderTopicChart(p) {
+      const t = I18N[lang];
+      const labelsMap = { aggressivity: t.mtAgg, arousal: t.mtAro, valence: t.mtVal, agg_slope_decade: t.mtSlp };
+      const mult = (currentMetric === "arousal" || currentMetric === "valence") ? 100 : 1;
+      const sorted = [...p.themes].sort((a, b) => a[currentMetric] - b[currentMetric]);
+      const vals = sorted.map(x => +(x[currentMetric] * mult).toFixed(2));
+      const colors = sorted.map(x => {
+        if (currentMetric === "valence") return "#15803d";
+        if (currentMetric === "arousal") return "#b45309";
+        if (currentMetric === "agg_slope_decade") return x.agg_slope_decade >= 0 ? "#b91c1c" : "#1e3a5f";
+        return x.aggressivity >= p.mean_aggressivity ? "#b91c1c" : "#78716c";
+      });
+
+      Plotly.newPlot("chart-topics", [{
+        type: "bar", orientation: "h", x: vals, y: sorted.map(x => x.theme_name),
+        marker: { color: colors }, text: vals.map(v => v.toFixed(1)), textposition: "outside",
+      }], {
+        ...LAYOUT_EDITORIAL,
+        margin: { t: 10, r: 45, b: 45, l: 195 },
+        xaxis: { title: labelsMap[currentMetric], gridcolor: "#e2dfd8" },
+      }, { responsive: true });
+    }
+
+    function renderTimeline(p) {
+      const t = I18N[lang];
+      const yrs = p.timeline.map(r => r.year);
+      Plotly.newPlot("chart-timeline", [
+        { x: yrs, y: p.timeline.map(r => r.aggressivity), name: t.mtAgg, mode: "lines+markers", line: { color: "#b91c1c", width: 2.2 } },
+        { x: yrs, y: p.timeline.map(r => +(r.arousal * 100).toFixed(1)), name: t.mtAro, mode: "lines", line: { color: "#b45309", width: 2, dash: "dot" } },
+      ], {
+        ...LAYOUT_EDITORIAL,
+        margin: { t: 15, r: 15, b: 40, l: 45 },
+        xaxis: { gridcolor: "#e2dfd8" },
+        yaxis: { title: "0–100", gridcolor: "#e2dfd8" },
+        legend: { orientation: "h", y: 1.15 },
+      }, { responsive: true });
+    }
+
+    function renderGlobalSlopes() {
+      const slopes = [...DASH.fixed_effects_slopes].sort((a, b) => a.excess_slope_per_decade - b.excess_slope_per_decade);
+      Plotly.newPlot("chart-slopes", [{
+        type: "scatter", mode: "markers",
+        x: slopes.map(s => s.excess_slope_per_decade), y: slopes.map(s => s.theme_name),
+        error_x: {
+          type: "data", symmetric: false,
+          array: slopes.map(s => s.ci_high - s.excess_slope_per_decade),
+          arrayminus: slopes.map(s => s.excess_slope_per_decade - s.ci_low),
+          color: "#78716c",
+        },
+        marker: { size: 9, color: slopes.map(s => s.significant_05 ? (s.excess_slope_per_decade > 0 ? "#b91c1c" : "#15803d") : "#a8a29e") },
+      }], {
+        ...LAYOUT_EDITORIAL,
+        margin: { t: 15, r: 20, b: 45, l: 210 },
+        xaxis: { title: "Variation d'émotionalité / décennie (IC 95%)", gridcolor: "#e2dfd8", zeroline: true, zerolinecolor: "#18181b" },
+      }, { responsive: true });
+    }
+
+    // Pure Pre-trained Multilingual BERT (FR / EN / IT)
+    async function ensureBertLoaded() {
+      if (bertPipe) return bertPipe;
+      if (bertLoading) return null;
+      bertLoading = true;
+      const st = document.getElementById("bert-status");
+      st.textContent = I18N[lang].bertLoading;
+      try {
+        const mod = await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js");
+        mod.env.allowLocalModels = false;
+        bertPipe = await mod.pipeline("sentiment-analysis", "Xenova/bert-base-multilingual-uncased-sentiment", {
+          progress_callback: (info) => {
+            if (info && info.status === "progress" && info.progress) {
+              st.textContent = `Multilingual BERT (${info.file || "model"}): ${Math.round(info.progress)}%…`;
+            }
+          }
+        });
+        st.textContent = I18N[lang].bertReady;
+        return bertPipe;
+      } catch (err) {
+        st.textContent = `Erreur BERT : ${err.message || err}`;
+        console.warn("BERT load error:", err);
+        return null;
+      } finally {
+        bertLoading = false;
+      }
+    }
+
+    async function runLiveAnalysis() {
+      const t = I18N[lang];
+      const text = document.getElementById("live-input").value.trim();
+      if (!text) return;
+
+      const pipe = await ensureBertLoaded();
+      if (!pipe) return;
+
+      const lower = text.toLowerCase();
+      const tokens = lower.match(/[a-zà-öø-ÿ]{2,}/g) || [];
+      const nExcl = (text.match(/!/g) || []).length;
+
+      const preds = await pipe(text.slice(0, 512), { topk: 5 });
+      let expStars = 0, extremeMass = 0, negMass = 0;
+      const starMap = {};
+      for (const p of preds) {
+        const s = parseInt(p.label[0], 10) || 3;
+        starMap[s] = p.score;
+        expStars += s * p.score;
+        if (s === 1 || s === 5) extremeMass += p.score;
+        if (s === 1) negMass += p.score;
+        if (s === 2) negMass += 0.5 * p.score;
+      }
+
+      const posScore = Math.max(0.01, Math.min(0.99, (expStars - 1) / 4));
+      const intScore = Math.max(0.05, Math.min(0.99, 0.25 + 0.65 * extremeMass + Math.min(0.15, 0.04 * nExcl)));
+      const aggScore = Math.max(0, Math.min(100, (0.75 * negMass + 0.25 * intScore) * 100));
+
+      document.getElementById("live-v").textContent = `${(posScore * 100).toFixed(0)} / 100`;
+      document.getElementById("live-a").textContent = `${(intScore * 100).toFixed(0)} / 100`;
+      document.getElementById("bar-live-v").style.width = `${posScore * 100}%`;
+      document.getElementById("bar-live-a").style.width = `${intScore * 100}%`;
+      document.getElementById("live-v-raw").textContent = t.verdictV(posScore);
+      document.getElementById("live-a-raw").textContent = t.verdictA(intScore);
+
+      let quad = t.quads.calmPos;
+      if (posScore < 0.50 && intScore >= 0.50) quad = t.quads.hotNeg;
+      else if (posScore >= 0.50 && intScore >= 0.50) quad = t.quads.hotPos;
+      else if (posScore < 0.50 && intScore < 0.50) quad = t.quads.calmNeg;
+      document.getElementById("live-quad").textContent = quad;
+      document.getElementById("live-agg-line").textContent = `${t.aggLabel} : ${aggScore.toFixed(1)} / 100`;
+      document.getElementById("live-meta-line").textContent = `Multilingual BERT (${expStars.toFixed(2)} / 5) · ${tokens.length} ${t.wordsUnit}`;
+
+      const themes = [];
+      for (const [name, kws] of Object.entries(THEMES_MAP)) {
+        let hits = 0;
+        for (const kw of kws) if (lower.includes(kw)) hits++;
+        if (hits > 0) themes.push({ name, hits });
+      }
+      themes.sort((a, b) => b.hits - a.hits);
+      document.getElementById("live-themes").innerHTML = themes.length
+        ? themes.slice(0, 4).map(x => `<span class="chip">${x.name}</span>`).join("")
+        : `<span class="chip">${t.generalTheme}</span>`;
+
+      const starChips = [1, 2, 3, 4, 5].map(s => {
+        const pct = ((starMap[s] || 0) * 100).toFixed(0);
+        const cls = s >= 4 ? "chip-pos" : (s <= 2 ? "chip-neg" : "");
+        return `<span class="chip ${cls}">${s}/5 : ${pct}%</span>`;
+      });
+      document.getElementById("live-drivers").innerHTML = starChips.join("");
+    }
+
+    // Events
+    document.getElementById("lang-switch").addEventListener("click", e => {
+      if (e.target.matches(".lang-btn")) applyLanguage(e.target.dataset.lang);
+    });
+    const inputEl = document.getElementById("word-input");
+    const sugEl = document.getElementById("suggestions");
+    inputEl.addEventListener("input", () => {
+      const q = normalizeStr(inputEl.value);
+      if (!q || !WORD_DB) { sugEl.style.display = "none"; return; }
+      const matches = WORD_DB.words.filter(w =>
+        normalizeStr(w.fr).includes(q) || normalizeStr(w.en).includes(q) || normalizeStr(w.it).includes(q)
+      ).slice(0, 8);
+      if (!matches.length) { sugEl.style.display = "none"; return; }
+      sugEl.innerHTML = matches.map(m =>
+        `<div class="sug-item" data-w="${m[lang] || m.fr}"><span><b>${m[lang] || m.fr}</b> (${m.fr} / ${m.en} / ${m.it})</span><span class="sug-meta">${m.total_hits}</span></div>`
+      ).join("");
+      sugEl.style.display = "block";
+    });
+    sugEl.addEventListener("click", e => { const item = e.target.closest(".sug-item"); if (item) searchWord(item.dataset.w); });
+    document.getElementById("word-search-btn").addEventListener("click", () => searchWord(inputEl.value));
+    inputEl.addEventListener("keydown", e => { if (e.key === "Enter") searchWord(inputEl.value); });
+    document.getElementById("parl-bar").addEventListener("click", e => { if (e.target.matches(".parl-btn")) selectParliament(e.target.dataset.parl); });
+    document.getElementById("metric-tabs").addEventListener("click", e => {
+      if (e.target.matches(".metric-btn")) {
+        currentMetric = e.target.dataset.metric;
+        document.querySelectorAll(".metric-btn").forEach(b => b.classList.toggle("active", b.dataset.metric === currentMetric));
+        if (DASH) renderTopicChart(DASH.parliaments[currentParl]);
+      }
+    });
+    document.querySelectorAll(".btn-soft").forEach(b => b.addEventListener("click", () => {
+      document.getElementById("live-input").value = PRESETS[b.dataset.preset];
+      runLiveAnalysis();
+    }));
+    document.getElementById("btn-analyze").addEventListener("click", runLiveAnalysis);
+
+    init();
   </script>
 </body>
 </html>
