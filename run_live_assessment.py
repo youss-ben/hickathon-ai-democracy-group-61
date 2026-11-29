@@ -125,30 +125,22 @@ def predict_final_ensemble(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     Returns:
         Tuple of (predictions DataFrame, metadata dictionary with weights and OOF scores).
     """
-    print("[live] Running exact final submission ensemble (`sub_12_best_V_comb_A_stack`) ...")
-
-    # 1. Valence: LightGBM v4 + sub_04_combined CCC moment calibration (LB 0.36)
-    print("  [1/4] Valence  <- lgbm_v4 (5-fold GroupKFold TF-IDF + Ridge + LightGBM) ...")
+    # 1. Valence: LightGBM v4 + Lin's CCC moment calibration
+    print("[2/4] Predicting VALENCE -> LightGBM model (TF-IDF + Ridge + tabular features) ...")
     v4_pred = predict_dataframe(df, models_dir=MODELS_DIR / "lgbm_v4", targets=[VALENCE_COL])
     v_final = calibrate_moments(v4_pred[VALENCE_COL].values, VALENCE_CAL_MEAN, VALENCE_CAL_STD)
 
-    # 2. Arousal base model 1: LightGBM v3 (length-invariant 6-signal composite, LB +0.36)
-    print("  [2/4] Arousal  <- lgbm_v3 (length-invariant intensity LightGBM) ...")
+    # 2. Arousal: 3-model linear ensemble (LightGBM v3 + LightGBM v2 + Text/GloVe Ridge)
+    print("[3/4] Predicting AROUSAL -> 3-model ensemble (2 LightGBM + 1 Text/GloVe Ridge) ...")
     v3_pred = predict_dataframe(df, models_dir=MODELS_DIR / "lgbm_v3", targets=[AROUSAL_COL])
-
-    # 3. Arousal base model 2: LightGBM v2 (unconstrained PCA-1 suppressor, LB -0.15)
-    print("  [3/4] Arousal  <- lgbm_v2 (PCA-1 suppressor cancelling length bias) ...")
     v2_pred = predict_dataframe(df, models_dir=MODELS_DIR / "lgbm_v2", targets=[AROUSAL_COL])
 
-    # 4. Arousal base model 3: SemanticStudent C (Hashed TF-IDF + 50D GloVe Ridge, LB +0.21)
-    print("  [4/4] Arousal  <- SemanticStudent C (Hashed TF-IDF + 50D GloVe Ridge) ...")
     student_bundle = joblib.load(MODELS_DIR / "semantic_student" / "semantic_student.joblib")
     texts = df[TEXT_COL].fillna("").astype(str).to_numpy()
     glove = df[GLOVE_COLS].fillna(0.0).to_numpy(np.float32)
     student_arousal = student_bundle["student"].predict(texts, glove)[:, 1]
 
-    # Fixed optimal score-based linear stacking from `src/experiments/stack.py` (w ∝ R^{-1} r)
-    # Winsorize SemanticStudent at +/-4 SD (identical to sub_04_semantic) before z-scoring
+    # Fixed optimal linear stacking weights (+0.34, -0.45, +0.22) + moment calibration
     Z = np.column_stack([
         standardize(v3_pred[AROUSAL_COL].values),
         standardize(v2_pred[AROUSAL_COL].values),
@@ -271,76 +263,49 @@ def print_assessment_report(
     pred_df: pd.DataFrame,
     input_df: pd.DataFrame,
     info: dict,
+    output_path: Path,
+    elapsed_sec: float,
 ) -> None:
-    """Display architecture summary, OOF CV metrics, stacking weights, and feature checks.
+    """Display a clean, jury-friendly summary of predictions, format checks, and CV scores.
 
     Args:
         pred_df: Verified predictions DataFrame.
-        input_df: Original input DataFrame used for feature-alignment diagnostics.
+        input_df: Original input DataFrame.
         info: Metadata dictionary returned by the inference or retrain pipeline.
+        output_path: Path where the predictions CSV was saved.
+        elapsed_sec: Total execution time in seconds.
     """
-    print("\n" + "=" * 72)
-    print("  HI!CKATHON #7 — GROUP 61 LIVE ASSESSMENT SUMMARY")
-    print("=" * 72)
+    v = pred_df[VALENCE_COL].values
+    a = pred_df[AROUSAL_COL].values
 
-    if info["mode"] == "final_ensemble":
-        print("  Pipeline  : Exact Final Submission (`sub_12_best_V_comb_A_stack`)")
-        print("  Valence   : lgbm_v4 + CCC moment calibration (HFactory LB: 0.36)")
-        print("  Arousal   : 3-model linear stack w ∝ R^{-1} r  (HFactory LB: 0.59)")
-    else:
-        print("  Pipeline  : Live From-Scratch 10k Retrain (lgbm_v4 + SemanticStudent)")
-        print("  Valence   : Fresh 3-fold lgbm_v4 + CCC moment calibration")
-        print("  Arousal   : Fresh 3-fold lgbm_v4 + SemanticStudent stack")
+    print("\n" + "-" * 72)
+    print("  SUMMARY OF RESULTS")
+    print("-" * 72)
+    print(f"  Output file    : {output_path}")
+    print(f"  Execution time : {elapsed_sec:.2f}s")
+    print(f"  Format checks  : PASSED ({len(pred_df):,} rows, exact IDs, no NaNs, values in [0, 1])")
 
-    # Print GroupKFold OOF CV metrics from lgbm metadata
+    print("\n  Predicted distributions:")
+    print(f"    - Valence : mean={v.mean():.4f} | std={v.std():.4f} | range=[{v.min():.4f}, {v.max():.4f}]")
+    print(f"    - Arousal : mean={a.mean():.4f} | std={a.std():.4f} | range=[{a.min():.4f}, {a.max():.4f}]")
+
     meta_path = Path(info["valence_models_dir"]) / "metadata.json"
     if meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         metrics = meta.get("metrics", {})
-        print(f"\n[scores] GroupKFold OOF CV ({meta.get('backend')}, {meta.get('n_splits')} folds — fidelity to Phase-1 proxy):")
-        for tcol in TARGET_COLS:
-            m = metrics.get(tcol, {})
-            print(
-                f"  - {tcol:30s} | raw CCC={m.get('raw_ccc', 0):.4f} "
-                f"-> calibrated CCC={m.get('calibrated_ccc', 0):.4f} "
-                f"| RMSE={m.get('rmse', 0):.5f} | MAE={m.get('mae', 0):.5f}"
-            )
-        print(f"  ==> Mean OOF Lin's CCC (vs. proxy): {meta.get('mean_oof_ccc', 0):.4f}")
+        mv = metrics.get(VALENCE_COL, {})
+        ma = metrics.get(AROUSAL_COL, {})
+        print(f"\n  Cross-validation scores ({meta.get('n_splits')}-fold GroupKFold on training proxy):")
+        print(f"    - Valence LightGBM : OOF Lin's CCC = {mv.get('calibrated_ccc', 0):.4f} | RMSE = {mv.get('rmse', 0):.4f}")
+        print(f"    - Arousal LightGBM : OOF Lin's CCC = {ma.get('calibrated_ccc', 0):.4f} | RMSE = {ma.get('rmse', 0):.4f}")
 
     st_corr = info.get("student_oof_corr", {})
     if st_corr:
         print(
-            f"[scores] SemanticStudent GroupKFold OOF corr with TheoryProxy: "
-            f"Valence={st_corr.get('valence', 0):.4f} | Arousal={st_corr.get('arousal', 0):.4f}"
+            f"    - Text+GloVe Ridge : OOF corr = {st_corr.get('valence', 0):.4f} (V) / "
+            f"{st_corr.get('arousal', 0):.4f} (A)"
         )
-
-    # Print Arousal stack weights
-    w_str = ", ".join(f"{k}={v:+.3f}" for k, v in info["arousal_weights"].items())
-    extra = f" | implied corr={info['arousal_implied_corr']:.3f}" if "arousal_implied_corr" in info else ""
-    print(f"[stack]  Arousal weights: {w_str}{extra}")
-
-    # Feature alignment sanity checks on the 10k evaluation batch
-    v = pred_df[VALENCE_COL].values
-    a = pred_df[AROUSAL_COL].values
-    checks = []
-    if "nrc_V_mean" in input_df.columns:
-        c = float(np.corrcoef(v, input_df["nrc_V_mean"].fillna(0.5).values)[0, 1])
-        checks.append(f"corr(V, nrc_V)={c:+.3f}")
-    if "nrc_A_mean" in input_df.columns:
-        c = float(np.corrcoef(a, input_df["nrc_A_mean"].fillna(0.5).values)[0, 1])
-        checks.append(f"corr(A, nrc_A)={c:+.3f}")
-    if "exclamation_density" in input_df.columns:
-        excl = np.log1p(np.maximum(input_df["exclamation_density"].fillna(0.0).values, 0.0))
-        c = float(np.corrcoef(a, excl)[0, 1])
-        checks.append(f"corr(A, excl)={c:+.3f}")
-    if "log_n_words" in input_df.columns:
-        c = float(np.corrcoef(a, input_df["log_n_words"].fillna(0.0).values)[0, 1])
-        checks.append(f"corr(A, log_n_words)={c:+.3f}")
-    if checks:
-        print("[sanity] 10k feature alignment: " + " | ".join(checks))
-
-    print("\n[live] VERIFICATION PASSED!")
-    print(pred_df[TARGET_COLS].describe().round(4))
+    print("=" * 72)
 
 
 def main() -> None:
@@ -374,28 +339,30 @@ def main() -> None:
     if not input_path.exists():
         raise FileNotFoundError(f"Input file not found: {input_path}")
 
-    print(f"[live] Loading {input_path} ...")
+    print("=" * 72)
+    print("  HI!CKATHON #7 — GROUP 61 — LIVE ASSESSMENT")
+    print("=" * 72)
+    print(f"[1/4] Loading input speeches: {input_path.name} ...")
     df_test = pd.read_parquet(input_path) if input_path.suffix == ".parquet" else pd.read_csv(input_path, low_memory=False)
-    print(f"[live] Loaded {len(df_test):,} rows x {df_test.shape[1]} columns.")
+    print(f"      Loaded {len(df_test):,} rows x {df_test.shape[1]} columns.")
 
     if not args.retrain and has_full_ensemble_artifacts():
         pred_df, info = predict_final_ensemble(df_test)
     else:
         if not args.retrain:
-            print("[live] Full ensemble artifacts not found locally; switching to live 10k retrain ...")
+            print("[live] Saved models not found locally; switching to live 10k retrain ...")
         train_path = Path(args.train_data)
         if not train_path.exists():
             alt_csv = DATA_DIR / "x_train_final.csv"
             train_path = alt_csv if alt_csv.exists() else input_path
         pred_df, info = train_and_predict_live_10k(df_test, train_path=train_path)
 
+    print("[4/4] Checking output format (columns, rows, ID order, finite values) ...")
     verify_predictions(pred_df, df_test)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     pred_df.to_csv(output_path, index=False)
 
-    print_assessment_report(pred_df, df_test, info)
-    print(f"\n[live] Saved {len(pred_df):,} predictions -> {output_path}")
-    print(f"[live] Total elapsed time: {time.time() - t0:.2f}s")
+    print_assessment_report(pred_df, df_test, info, output_path, time.time() - t0)
 
 
 if __name__ == "__main__":
