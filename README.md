@@ -3,7 +3,26 @@
 > *The present code is developed during a contest called « HI!CKATHON » organized at the request of HEC Paris and Institut Polytechnique de Paris, in the context of the Hi ! PARIS Center.*
 
 Repository for **Group 61** participating in **Hi! PARIS Hi!ckathon #7 (AI & Democracy)**, Nov 27–30, 2026 at ENSTA Paris.
-When shared publicly, this project references the official **Hi!ckathon #7** GitHub repository.
+
+- **Live Web Observatory (Deliverable 3):** https://youss-ben.github.io/hickathon-ai-democracy-group-61/
+- **Task 1 Best HFactory Leaderboard Score:** **0.36** Valence / **0.59** Arousal (Lin's CCC, zero `y_train`, zero pre-trained models, zero AutoML)
+
+---
+
+## Live Code Assessment (10,000 rows — One Command)
+
+Run directly from the repository root on `data/sample_x_test.csv`:
+
+```bash
+# Install dependencies (once)
+pip install -r requirements.txt
+
+# Fast live inference (~5-7 seconds) + strict schema/ID/NaN verification
+python run_live_assessment.py
+
+# Or full end-to-end live train + predict on 10,000 rows (~25-35 seconds)
+python run_live_assessment.py --retrain
+```
 
 ---
 
@@ -11,77 +30,63 @@ When shared publicly, this project references the official **Hi!ckathon #7** Git
 
 ```text
 hickathon-ai-democracy-group-61/
+├── run_live_assessment.py         # 1-command live code-assessment runner (10,000 rows)
+├── index.html                     # Root redirect to web/ for GitHub Pages
+├── requirements.txt               # Python dependencies
 ├── src/
-│   ├── config.py                  # Shared paths, targets, constants
+│   ├── config.py                  # Shared paths, columns, target names, parliament maps
 │   ├── data/
-│   │   └── convert_to_parquet.py  # Fast CSV -> Parquet conversion
-│   ├── modeling/
-│   │   ├── predict.py             # Live code-assessment inference entrypoint (10k rows)
-│   │   └── validate_submission.py # Strict leaderboard CSV validator (372,812 rows)
-│   └── analysis/
-│       └── theme_tagger.py        # Multilingual (FR/EN/IT) 10-theme speech tagger
-├── notebooks/                     # Personal EDA notebooks: notebooks/<name>_<topic>.ipynb
-├── web/
-│   └── index.html                 # Deliverable 3: Interactive web platform (GitHub Pages)
+│   │   └── convert_to_parquet.py  # Fast CSV -> Parquet converter
+│   ├── modeling/                  # Deliverable 1: Unsupervised -> Supervised Task 1 pipeline
+│   │   ├── features.py            # Shared feature engineering (leak-free)
+│   │   ├── train.py               # GroupKFold TF-IDF + Ridge -> LightGBM + Lin's CCC calibration
+│   │   ├── predict.py             # Modular inference entrypoint
+│   │   ├── proxy.py               # Rank-normal proxy helpers
+│   │   └── validate_submission.py # Strict 372,812-row HFactory CSV validator
+│   ├── experiments/               # Task 1 experiments, semantic student & score-based stacking
+│   │   ├── proxies.py             # Theory-driven rank-normal proxies
+│   │   ├── student.py             # GroupKFold semantic Ridge student (no proxy features)
+│   │   ├── short_valence.py       # Short-speech valence specialist
+│   │   ├── stack.py               # Score-based linear stacking (LB 0.36 V / 0.59 A)
+│   │   └── run.py                 # Reproducible experiment runner
+│   └── analysis/                  # Deliverable 2 & 3: Task 2 Democracy Analysis
+│       ├── theme_tagger.py        # Multilingual (FR / EN / IT) 10-theme speech tagger
+│       ├── emotionality_trends.py # Shift-Share decomposition + Fixed-Effects OLS (HC1 SEs)
+│       ├── export_web_data.py     # Export 5-parliament analytics (incl. Italy) to web/data/
+│       └── build_word_index.py    # Build 462-concept multilingual word decoder index
+├── notebooks/
+│   ├── 01_eda_corpus_overview.ipynb               # Corpus-level EDA & duplicate audit
+│   ├── 02_eda_dictionaries_and_parliaments.ipynb  # Feature families, themes & 5-parliament EDA
+│   └── 03_task2_democracy_analysis.ipynb          # Full Task 2 econometric analysis & plots
+├── web/                           # Deliverable 3: Trilingual (FR/EN/IT) Interactive Observatory
+│   ├── index.html                 # Editorial web app + Word Decoder + live Multilingual BERT sandbox
+│   └── data/                      # Pre-aggregated JSON & offline bundle.js (125k speeches, 5 parliaments)
 ├── docs/
-│   └── README.md                  # Deliverable 2: 2p Scientific Paper + 1p White Book guide
-├── data/                          # Local datasets (GITIGNORED - never commit!)
-├── models/                        # Saved models (GITIGNORED)
+│   ├── README.md                  # Deliverable 2 checklist (2p Scientific Paper + 1p White Book)
+│   ├── METHOD.md                  # Formal Task 1 weak-supervision methodology
+│   ├── EXPERIMENTS.md             # Full experiment log & known-groups validation
+│   ├── SUB_07_PIPELINE.md         # Detailed short-speech specialist documentation
+│   └── figures/                   # High-resolution Task 2 figures (fig1–fig4)
+├── data/                          # Local competition datasets (GITIGNORED — never committed)
+├── models/                        # Saved model artifacts (GITIGNORED)
 ├── submissions/                   # Generated leaderboard CSVs (GITIGNORED)
-├── requirements.txt
 └── LICENSE                        # LGPL v3
 ```
 
 ---
 
-## Team Git Workflow (One Branch per Person)
+## Branches Overview
 
-1. **Clone & create your personal branch** (do this once):
-   ```bash
-   git clone https://github.com/youss-ben/hickathon-ai-democracy-group-61.git
-   cd hickathon-ai-democracy-group-61
-   git checkout -b feat/<your-name>-<role>   # e.g. feat/youssef-modeling
-   ```
-2. **Work in your own folder/files** (`src/modeling/`, `src/analysis/`, `web/`, `docs/`, or `notebooks/<your-name>_*.ipynb`) to avoid merge conflicts.
-3. **Commit & push often** (every 1–2 hours):
-   ```bash
-   git add <files>
-   git commit -m "Short clear description"
-   git push -u origin feat/<your-name>-<role>
-   ```
-4. **Sync with `main` every 3–4 hours** (don't wait until Sunday afternoon!):
-   ```bash
-   git checkout main
-   git pull origin main
-   git checkout feat/<your-name>-<role>
-   git merge main
-   ```
-5. **Merge working milestones into `main`** via GitHub Pull Request so `main` stays **always runnable** for Sunday's 4:00 PM live code assessment.
+- **`main`** — Clean, production-ready branch (always runnable for live assessment & hosts GitHub Pages).
+- **`task1/modeling`** — Task 1 predictive modeling & experiments.
+- **`task2/democracy-analysis`** — Task 2 econometric analysis, notebooks, and figures.
+- **`task3/web-observatory`** — Deliverable 3 interactive trilingual web platform.
 
 ---
 
-## Key Competition Rules (Quick Reminders)
+## Key Competition Rules Compliance
 
-- **Hard deadline:** Sunday, Nov 29 at **4:00 PM** on HFactory (max **10** leaderboard submissions).
-- **Live Code Assessment:** Sunday **4:00–5:00 PM** — code must run live on 10,000 rows (`sample_x_test.csv`).
-- **No pre-trained models** for Task 1 predictive modeling & **no AutoML** (`AutoGluon`, `H2O AutoML`, `auto-sklearn`, `FLAML`, `TPOT`).
-- **No paid AI APIs or personal GPUs** — use HFactory compute.
-- **Strict page limits:** Scientific Paper ≤ **2 pages** (Sections I, III, IV); White Book ≤ **1 page** (Section II).
-- **Never commit dataset files** to GitHub.
-
----
-
-## Quickstart
-
-```bash
-pip install -r requirements.txt
-
-# 1. Convert raw CSVs in data/ to Parquet for fast loading
-python -m src.data.convert_to_parquet
-
-# 2. Validate a leaderboard submission against y_test_zero.csv
-python -m src.modeling.validate_submission --pred submissions/sub_01.csv --template data/y_test_zero.csv
-
-# 3. Dry-run live code assessment on 10,000 rows
-python -m src.modeling.predict --input data/sample_x_test.csv --output submissions/preds_10k.csv
-```
+- **No pre-trained models & no AutoML** in Task 1 predictive modeling or Task 2 dataset analytics (Article 7 & 7 ter).
+- **No paid AI APIs or personal GPUs.**
+- **No dataset files committed** to GitHub (`data/`, `models/`, `submissions/` strictly gitignored).
+- **Strict page limits** for Deliverable 2: Scientific Paper ≤ **2 pages**, White Book ≤ **1 page**.
